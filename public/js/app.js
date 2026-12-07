@@ -208,7 +208,8 @@ async function mount(handler, path) {
     if (moving) { await waitForImages(app); if (seq !== mountSeq) return; enterFx(app); openCurtain(); }
     window.scrollTo(0, 0);
     const h1 = app.querySelector('h1');
-    document.title = (h1 ? h1.textContent + ' · ' : '') + '우리 반 비밀 산타 우체국';
+    const ht = h1 ? (h1.textContent.trim() || (h1.querySelector('img[alt]') || {}).alt || '') : '';
+    document.title = (ht && ht !== '우리 반 비밀 산타 우체국' ? ht + ' · ' : '') + '우리 반 비밀 산타 우체국';
     const main = app.querySelector('main');
     if (main) { main.setAttribute('tabindex', '-1'); main.focus({ preventScroll: true }); }
   } catch (e) {
