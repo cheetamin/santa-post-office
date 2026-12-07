@@ -576,12 +576,27 @@ async function searchSchools(env, request) {
   neis.searchParams.set('SCHUL_NM', q);
   if (region) neis.searchParams.set('ATPT_OFCDC_SC_CODE', region);
   if (env.NEIS_API_KEY) neis.searchParams.set('KEY', env.NEIS_API_KEY);
-  let data;
-  try {
-    const res = await fetch(neis.toString(), { headers: { Accept: 'application/json' } });
-    data = await res.json();
-  } catch {
-    throw new HttpError(503, 'school_search_unavailable', '지금은 학교 검색을 쓸 수 없어요. 학교 이름을 직접 입력해 주세요.');
+  // 나이스 서버가 일부 요청(헤더 없는 요청 등)을 거절할 때가 있어 브라우저와 비슷한 헤더로 보내고, https가 안 되면 http로 한 번 더 시도해요.
+  let data = null, why = '';
+  for (const scheme of ['https:', 'http:']) {
+    neis.protocol = scheme;
+    try {
+      const res = await fetch(neis.toString(), { headers: {
+        Accept: 'application/json, text/plain, */*', 'User-Agent': 'Mozilla/5.0 (compatible; SantaPostOffice/1.0; +https://santa-post-office.cheetamin.workers.dev)',
+        'Accept-Language': 'ko-KR,ko;q=0.9' } });
+      const text = await res.text();
+      if (!res.ok) { why = `${scheme}${res.status}`; continue; }
+      try { data = JSON.parse(text); break; } catch { why = `${scheme}notjson:${text.slice(0, 60).replace(/\s+/g, ' ')}`; }
+    } catch (e) { why = `${scheme}${String(e && e.message || e).slice(0, 80)}`; }
+  }
+  if (!data) {
+    console.log('neis school search failed', why);
+    throw new HttpError(503, 'school_search_unavailable', '지금은 학교 검색을 쓸 수 없어요. 학교 이름을 직접 입력해 주세요.', { reason: why });
+  }
+  const head = data.RESULT; // 검색 결과가 없을 때 등: { RESULT: { CODE: 'INFO-200', ... } }
+  if (head && head.CODE && head.CODE !== 'INFO-000' && head.CODE !== 'INFO-200') {
+    console.log('neis result', head.CODE, head.MESSAGE);
+    throw new HttpError(503, 'school_search_unavailable', '지금은 학교 검색을 쓸 수 없어요. 학교 이름을 직접 입력해 주세요.', { reason: head.CODE });
   }
   const rows = (data && data.schoolInfo && data.schoolInfo[1] && data.schoolInfo[1].row) || [];
   return json({ schools: rows.slice(0, 30).map((r) => ({
