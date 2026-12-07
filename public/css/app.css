@@ -1940,3 +1940,9 @@ body.fx-calm .fx-bulb, body.fx-calm img.fx-char, body.fx-calm img[src*="lantern"
 .join-big-code b { letter-spacing: .12em; color: #b3261e; }
 .print-card.join-card { text-align: center; display: grid; gap: 6px; justify-items: center; }
 .print-card.join-card .qr { width: 150px; height: 150px; }
+
+/* 가족 비밀번호 + 연필 버튼 */
+.fam-pin-wrap { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pen-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #E2C58E; background: #FFFBEF; cursor: pointer; transition: transform .15s, background .15s; }
+.pen-btn:hover { background: #FFEFC7; transform: rotate(-12deg) scale(1.08); }
+.pen-btn:focus-visible { outline: 3px solid #E0A030; outline-offset: 2px; }

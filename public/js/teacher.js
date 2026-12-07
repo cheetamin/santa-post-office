@@ -266,13 +266,23 @@ function counts(students) {
 }
 const fmtDate = (ms) => (ms ? formatKST(ms, { withDay: false, withTime: false }).replace(/^\d+년 /, '') : '-');
 
-function statusTable(students, { onView } = {}) {
+const PENCIL_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="#F6C453" stroke="#7A4A1E" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 6l4 4" stroke="#7A4A1E" stroke-width="1.8"/><path d="M4 20l1-4 3 3z" fill="#7A4A1E"/></svg>';
+/** 가족 비밀번호 칸: 숫자 + 연필(누르면 바꾸기) */
+function famPinCell(s, cls, rerender) {
+  const pen = h('button', { type: 'button', class: 'pen-btn', title: '가족 비밀번호 바꾸기', 'aria-label': `${s.number}번 ${s.name} 가족 비밀번호 바꾸기`, onclick: () => editFamilyPin(s, cls, rerender) });
+  pen.innerHTML = PENCIL_SVG; // 고정된 아이콘 SVG
+  return h('div', { class: 'fam-pin-wrap' },
+    h('code', { class: 'fam-pin-cell', 'aria-label': `가족 비밀번호 ${(s.family_pin || '').split('').join(' ')}` }, s.family_pin || '----'), pen);
+}
+
+function statusTable(students, { onView, cls, rerender } = {}) {
   return h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
     h('caption', { class: 'sr-only' }, '학생별 편지 현황'),
-    h('thead', null, h('tr', null, ['번호', '이름', '진행 상태', '제출일', '부모님 열람', '답장', '검토'].map((t) => h('th', { scope: 'col' }, t)))),
+    h('thead', null, h('tr', null, ['번호', '이름', '가족 비밀번호', '진행 상태', '제출일', '부모님 열람', '답장', '검토'].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', null, students.map((s) => h('tr', null,
       h('td', { class: 'num' }, s.number),
       h('td', null, s.name),
+      h('td', null, famPinCell(s, cls, rerender)),
       h('td', null, statusChip(s.status, { hasContent: s.chars > 0 })),
       h('td', null, fmtDate(s.submitted_at)),
       h('td', null, s.parent_opened_at ? '열람함' : '-'),
@@ -310,7 +320,7 @@ async function homeView(rerender) {
       h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': String(rate), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': '편지 제출률' }, h('span', { style: { width: `${rate}%` } }))),
     h('section', { 'aria-labelledby': 'sl-t' },
       h('h2', { id: 'sl-t', class: 'section-title', style: { color: '#FFEFD0', marginBottom: '8px' } }, '학생별 편지 현황'),
-      d.students.length ? statusTable(d.students, { onView: goReview }) : h('p', { class: 'notice' }, '아직 학생이 없어요. [학생 관리]에서 명단을 붙여 넣어 주세요.')),
+      d.students.length ? statusTable(d.students, { onView: goReview, cls: d.class, rerender }) : h('p', { class: 'notice' }, '아직 학생이 없어요. [학생 관리]에서 명단을 붙여 넣어 주세요.')),
     h('div', { class: 'sign sign-small', style: { justifySelf: 'center' } }, h('span', null, `편지 공개 일시: ${formatKST(d.class.opens_at)}`)));
 }
 const stat = (label, n) => h('div', { class: 'stat' }, h('b', null, n), h('span', null, label));
@@ -389,9 +399,8 @@ async function studentsView(rerender) {
     h('thead', null, h('tr', null, ['번호', '이름', '가족 비밀번호 (보호자용)', '관리'].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', null, d.students.map((s) => h('tr', null,
       h('td', { class: 'num' }, s.number), h('td', null, s.name),
-      h('td', null, h('code', { class: 'fam-pin-cell', 'aria-label': `가족 비밀번호 ${(s.family_pin || '').split('').join(' ')}` }, s.family_pin || '----')),
+      h('td', null, famPinCell(s, d.class, rerender)),
       h('td', null, h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'mini-btn', onclick: () => editFamilyPin(s, d.class, rerender) }, '가족 비밀번호 바꾸기'),
         h('button', { type: 'button', class: 'mini-btn', onclick: () => editStudent(s, rerender) }, '수정'),
         h('button', { type: 'button', class: 'mini-btn red', onclick: () => deleteStudent(s, rerender) }, '삭제'))))))));
 
@@ -413,7 +422,7 @@ async function studentsView(rerender) {
         h('h2', { id: 'sl2-t', class: 'section-title' }, `학생 명단 (${d.students.length}명)`),
         h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
           d.students.length ? h('button', { type: 'button', class: 'mini-btn green', onclick: () => printFamilyCards(d.class, d.students) }, '가족 안내 카드 인쇄') : null)),
-      h('p', { class: 'help', style: { marginBottom: '8px' } }, '학생은 학급 코드(또는 입장 QR)와 번호·이름만으로 들어와요. 가족 비밀번호 4자리는 보호자가 편지를 열 때만 써요. 자동으로 만들어지고, [가족 비밀번호 바꾸기]로 원하는 숫자로 정할 수 있어요.'),
+      h('p', { class: 'help', style: { marginBottom: '8px' } }, '학생은 학급 코드(또는 입장 QR)와 번호·이름만으로 들어와요. 가족 비밀번호 4자리는 보호자가 편지를 열 때만 써요. 자동으로 만들어지고, 숫자 옆 연필(✏️)을 누르면 원하는 숫자로 바꿀 수 있어요.'),
       d.students.length ? table : h('p', { class: 'notice' }, '아직 학생이 없어요.')));
 }
 
@@ -708,7 +717,7 @@ async function deliveryView(rerender) {
         h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
           h('button', { type: 'button', class: 'mini-btn green', onclick: () => printFamilyCards(d.class, d.students) }, '가족 안내 카드 인쇄'),
           h('button', { type: 'button', class: 'mini-btn', onclick: () => issue({ only_missing: true }) }, 'QR 링크 없는 학생 모두 발급'))),
-      h('p', { class: 'help', style: { marginBottom: '6px' } }, `보호자는 [학급 코드 ${d.class.code} + 학생 번호 + 가족 비밀번호 4자리]로 들어올 수 있어요. 가족 비밀번호는 학생마다 자동으로 만들어지고, [바꾸기]로 원하는 숫자로 정할 수 있어요. 5번 틀리면 15분 동안 잠겨요.`),
+      h('p', { class: 'help', style: { marginBottom: '6px' } }, `보호자는 [학급 코드 ${d.class.code} + 학생 번호 + 가족 비밀번호 4자리]로 들어올 수 있어요. 가족 비밀번호는 학생마다 자동으로 만들어지고, 연필(✏️)을 눌러 원하는 숫자로 정할 수 있어요. 5번 틀리면 15분 동안 잠겨요.`),
       h('p', { class: 'help', style: { marginBottom: '10px' } }, 'QR 링크는 찍기만 하면 바로 열리는 방법이에요(140비트 난수, 발급할 때 한 번만 보여요). QR 안내 카드에는 가족 비밀번호도 함께 적혀요.'),
       h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
         h('caption', { class: 'sr-only' }, '보호자 링크 현황'),
@@ -716,9 +725,7 @@ async function deliveryView(rerender) {
         h('tbody', null, d.students.map((s) => h('tr', null,
           h('td', { class: 'num' }, s.number), h('td', null, s.name),
           h('td', null, statusChip(s.status, { hasContent: s.chars > 0 })),
-          h('td', null, h('div', { class: 'actions', style: { alignItems: 'center' } },
-            h('code', { class: 'fam-pin-cell', 'aria-label': `가족 비밀번호 ${(s.family_pin || '').split('').join(' ')}` }, s.family_pin || '----'),
-            h('button', { type: 'button', class: 'mini-btn', onclick: () => editFamilyPin(s, d.class, rerender) }, '바꾸기'))),
+          h('td', null, famPinCell(s, d.class, rerender)),
           h('td', null, s.active_links ? h('span', { class: 'chip chip-approved' }, `발급 ${fmtDate(s.link_created_at)}`) : h('span', { class: 'chip chip-empty' }, '없음')),
           h('td', null, s.parent_opened_at ? fmtDate(s.parent_opened_at) : '-'),
           h('td', null, s.has_reply ? '도착' : '-'),
