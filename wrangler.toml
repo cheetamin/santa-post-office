@@ -1,0 +1,20 @@
+# 우리 반 비밀 산타 우체국 — Cloudflare Workers 설정
+name = "santa-post-office"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# /api/* 는 항상 Worker 가 먼저 처리합니다 (정적 파일로 새지 않도록)
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "santa-post-office-db"
+database_id = "a18cb8c6-d3ee-4d31-bf87-7d56b96515e8"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true

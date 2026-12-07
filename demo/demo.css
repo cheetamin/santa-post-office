@@ -1,0 +1,5 @@
+.demo-panel { position: fixed; left: 12px; bottom: 12px; z-index: 45; max-width: min(340px, calc(100vw - 24px)); background: #23345C; color: #fff; border-radius: 16px; box-shadow: 0 8px 20px rgba(0,0,0,.35); font-size: 15px; }
+.demo-panel summary { cursor: pointer; padding: 10px 16px; min-height: 44px; font-weight: 700; }
+.demo-panel .demo-body { padding: 0 16px 14px; display: grid; gap: 6px; }
+.demo-panel button { min-height: 40px; border-radius: 10px; border: 0; background: #FFF0D1; color: #783D24; font-weight: 700; cursor: pointer; }
+@media (max-width: 640px) { .demo-panel { bottom: auto; top: 8px; left: 50%; transform: translateX(-50%); } }

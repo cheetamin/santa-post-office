@@ -1,0 +1,24 @@
+{
+  "name": "santa-post-office",
+  "version": "1.0.0",
+  "description": "우리 반 비밀 산타 우체국 — 국어 4-2 「오가는 마음」 편지 쓰기 웹앱",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler deploy",
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "test:api": "node tests/api.test.mjs",
+    "build:demo": "node scripts/build-demo.mjs"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "@fontsource/gowun-dodum": "^5.3.1",
+    "@fontsource/jua": "^5.3.1",
+    "qrcode-generator": "^2.0.4",
+    "sql.js": "^1.10.3",
+    "wrangler": "^4.171.0"
+  },
+  "private": true,
+  "type": "module"
+}
