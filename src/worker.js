@@ -572,7 +572,7 @@ async function searchSchools(env, request) {
   await assertNotLocked(env, ipKey);
   await recordFailure(env, ipKey, 120, 10 * 60e3, 5 * 60e3); // 과도한 검색 방지 (10분 120회)
   const neis = new URL('https://open.neis.go.kr/hub/schoolInfo');
-  neis.searchParams.set('Type', 'json'); neis.searchParams.set('pIndex', '1'); neis.searchParams.set('pSize', '30');
+  neis.searchParams.set('Type', 'json'); neis.searchParams.set('pIndex', '1'); neis.searchParams.set('pSize', '100');
   neis.searchParams.set('SCHUL_NM', q);
   if (region) neis.searchParams.set('ATPT_OFCDC_SC_CODE', region);
   if (env.NEIS_API_KEY) neis.searchParams.set('KEY', env.NEIS_API_KEY);
@@ -599,6 +599,8 @@ async function searchSchools(env, request) {
     throw new HttpError(503, 'school_search_unavailable', '지금은 학교 검색을 쓸 수 없어요. 학교 이름을 직접 입력해 주세요.', { reason: head.CODE });
   }
   const rows = (data && data.schoolInfo && data.schoolInfo[1] && data.schoolInfo[1].row) || [];
+  // 초등학교를 먼저 보여 줘요 (중·고·특수학교는 뒤로)
+  rows.sort((x, y) => (x.SCHUL_KND_SC_NM === '초등학교' ? 0 : 1) - (y.SCHUL_KND_SC_NM === '초등학교' ? 0 : 1));
   return json({ schools: rows.slice(0, 30).map((r) => ({
     name: r.SCHUL_NM, code: r.SD_SCHUL_CODE, region: r.ATPT_OFCDC_SC_CODE, region_name: REGION_NAME[r.ATPT_OFCDC_SC_CODE] || r.LCTN_SC_NM || '',
     kind: r.SCHUL_KND_SC_NM || '', address: String(r.ORG_RDNMA || '').split(' ').slice(0, 3).join(' ') })) });
