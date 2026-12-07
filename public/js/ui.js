@@ -67,7 +67,7 @@ export function confirmDialog({ title, message, okLabel = '확인', cancelLabel 
           h('h2', { id: titleId, class: 'title-md', style: { textAlign: 'center' } }, title),
           message ? h('p', { style: { textAlign: 'center', whiteSpace: 'pre-line' } }, message) : null,
           body,
-          h('div', { class: 'modal-actions' }, cancel, ok))));
+          h('div', { class: 'modal-actions' }, cancelLabel ? cancel : null, ok))));
     const close = (v) => { dlg.remove(); document.removeEventListener('keydown', onKey, true); prev && prev.focus && prev.focus(); resolve(v); };
     const onKey = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); close(false); }

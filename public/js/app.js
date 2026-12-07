@@ -108,7 +108,6 @@ function studentLoginPage() {
   const showErr = (m) => { err.textContent = m; err.hidden = !m; };
   const codeInput = h('input', { class: 'input', id: 'class-code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '12', placeholder: '예) AB12CD', inputmode: 'text' });
   const nameSelect = h('select', { class: 'select', id: 'student-select', disabled: true }, h('option', { value: '' }, '먼저 학급 코드를 확인해요'));
-  const pinInput = h('input', { class: 'input pin-input', id: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', pattern: '[0-9]*', placeholder: '••••', disabled: true });
   const classLabel = h('p', { class: 'help', 'aria-live': 'polite' });
   const checkBtn = btn('확인', { variant: 'btn-brown', size: 'btn-sm', type: 'button' });
   const enterBtn = btn('입장하기', { size: 'btn-lg', width: 'btn-block', icon: '/assets/icons/gift.png', type: 'submit', disabled: true });
@@ -123,34 +122,36 @@ function studentLoginPage() {
       state.code = code; state.roster = r.roster; state.className = r.class.name;
       classLabel.textContent = `${r.class.name} 우체국이에요. 내 번호와 이름을 골라 주세요.`;
       nameSelect.replaceChildren(h('option', { value: '' }, '번호와 이름을 골라요'), ...r.roster.map((s) => h('option', { value: s.id }, `${s.number}번 ${s.label}`)));
-      nameSelect.disabled = false; pinInput.disabled = false; enterBtn.disabled = false;
+      nameSelect.disabled = false; enterBtn.disabled = false;
       nameSelect.focus();
     } catch (e) { showErr(errMsg(e)); }
     finally { checkBtn.disabled = false; }
   }
   checkBtn.addEventListener('click', lookup);
   codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookup(); } });
-  pinInput.addEventListener('input', () => { pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 4); });
+  // QR로 들어오면 (?c=학급코드) 학급 코드를 미리 넣고 바로 확인해요
+  const qs = window.SANTA_DEMO ? (location.hash.split('?')[1] || '') : location.search.slice(1);
+  const preset = String(new URLSearchParams(qs).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  if (preset) {
+    codeInput.value = preset;
+    setTimeout(() => { lookup(); }, 0);
+  }
 
   const form = h('form', { class: 'inner', style: { display: 'grid', gap: '16px' }, novalidate: true },
     h('h1', { class: 'title-md', style: { textAlign: 'center' } }, '어린이 산타 입장'),
     h('div', { class: 'field' }, h('label', { for: 'class-code' }, img('/assets/icons/star.png', '', { width: 26, 'aria-hidden': 'true' }), '① 학급 코드'),
       h('div', { style: { display: 'flex', gap: '8px' } }, codeInput, checkBtn), classLabel),
     h('div', { class: 'field' }, h('label', { for: 'student-select' }, img('/assets/icons/book.png', '', { width: 26, 'aria-hidden': 'true' }), '② 번호와 이름'), nameSelect),
-    h('div', { class: 'field' }, h('label', { for: 'pin' }, img('/assets/icons/key.png', '', { width: 26, 'aria-hidden': 'true' }), '③ 나의 비밀 PIN (숫자 4자리)'), pinInput,
-      h('p', { class: 'help' }, 'PIN은 선생님께 받은 나만의 비밀번호예요. 친구에게 알려 주지 마세요.')),
     err, enterBtn);
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); showErr('');
     if (!state.roster) { await lookup(); return; }
     if (!nameSelect.value) { showErr('번호와 이름을 골라 주세요.'); nameSelect.focus(); return; }
-    if (pinInput.value.length !== 4) { showErr('PIN 숫자 4자리를 입력해 주세요.'); pinInput.focus(); return; }
     enterBtn.disabled = true;
     try {
-      await api('POST', '/api/student/login', { code: state.code, student_id: nameSelect.value, pin: pinInput.value });
-      pinInput.value = '';
+      await api('POST', '/api/student/login', { code: state.code, student_id: nameSelect.value });
       go('/student', { replace: true });
-    } catch (e2) { showErr(errMsg(e2)); enterBtn.disabled = false; pinInput.select(); }
+    } catch (e2) { showErr(errMsg(e2)); enterBtn.disabled = false; }
   });
 
   if (true) {

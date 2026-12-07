@@ -21,7 +21,7 @@ async def main():
         await pg.goto(BASE+'/'); await pg.wait_for_timeout(600)
         await pg.get_by_role('button', name='어린이 산타 — 학생 입장').click(); await pg.wait_for_timeout(600)
         await pg.fill('#class-code', s1['class_code']); await pg.get_by_role('button', name='확인').click(); await pg.wait_for_timeout(500)
-        await pg.select_option('#student-select', index=1); await pg.fill('#pin', s1['student1']['pin'])
+        await pg.select_option('#student-select', index=1)
         await pg.get_by_role('button', name='입장하기').click(); await pg.wait_for_timeout(1500)
         ok('/student' in pg.url and await pg.locator('.sh-greet-panel').count()==1, '카드 그림 버튼 → 학생 로그인')
         await pg.goto(BASE+'/parent#'+s2['parent_link_student1'].split('#')[1]); await pg.wait_for_timeout(1200)

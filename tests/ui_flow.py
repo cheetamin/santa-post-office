@@ -12,7 +12,7 @@ async def main():
         await pg.goto(BASE+'/student/login')
         await pg.fill('#class-code', seed['class_code']); await pg.get_by_role('button', name='확인').click()
         await pg.select_option('#student-select', label='2번 박○호')
-        await pg.fill('#pin', seed['student2']['pin']); await pg.get_by_role('button', name='입장하기').click()
+        await pg.get_by_role('button', name='입장하기').click()
         await pg.wait_for_url('**/student'); await pg.wait_for_selector('.sh-greet-panel'); ok('박지호 어린이 산타' in await pg.inner_text('.sh-hello'), 'UI 로그인 후 이름 표시')
         await pg.goto(BASE+'/student/reflection')
         await pg.fill('#refl-thanks', '할머니가 생일에 목도리를 떠 주셨다')

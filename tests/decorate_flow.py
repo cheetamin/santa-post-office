@@ -10,7 +10,7 @@ async def main():
         errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
         await pg.goto(BASE+'/student/login')
         await pg.fill('#class-code', s1['class_code']); await pg.get_by_role('button', name='확인').click(); await pg.wait_for_timeout(400)
-        await pg.select_option('#student-select', index=2); await pg.fill('#pin', s1['student2']['pin'])
+        await pg.select_option('#student-select', index=2)
         await pg.get_by_role('button', name='입장하기').click(); await pg.wait_for_timeout(1200)
         await pg.goto(BASE+'/student/decorate'); await pg.wait_for_timeout(1000)
         body_before = await pg.inner_text('.dc-letter .l-body') if await pg.locator('.dc-letter .l-body').count() else ''

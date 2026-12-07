@@ -29,7 +29,7 @@ async def main():
         pg = await (await b.new_context(viewport={'width': 1440, 'height': 900})).new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE + '/student/login')
         await pg.fill('#class-code', pre['class_code']); await pg.get_by_role('button', name='확인').click(); await pg.wait_for_timeout(400)
-        await pg.select_option('#student-select', index=2); await pg.fill('#pin', pre['student2']['pin'])
+        await pg.select_option('#student-select', index=2)
         await pg.get_by_role('button', name='입장하기').click(); await pg.wait_for_timeout(1000)
         me = (await pg.evaluate(JS, ['GET', '/api/student/me', None]))['j']
         await pg.evaluate(JS, ['PUT', '/api/student/letter', {'version': me['letter']['version'], 'patch': FULL}])
@@ -58,7 +58,7 @@ async def main():
             sid = [s for s in d['students'] if s['number'] == n][0]['id']
             pin = (await t.evaluate(JS, ['POST', f'/api/teacher/classes/{cid}/pins', {'student_id': sid}]))['j']['pins'][0]['pin']
             sp = await (await b.new_context()).new_page(); await sp.goto(BASE + '/student/login')
-            await sp.evaluate(JS, ['POST', '/api/student/login', {'code': pre['class_code'], 'student_id': sid, 'pin': pin}])
+            await sp.evaluate(JS, ['POST', '/api/student/login', {'code': pre['class_code'], 'student_id': sid, }])
             m2 = (await sp.evaluate(JS, ['GET', '/api/student/me', None]))['j']
             v = (await sp.evaluate(JS, ['PUT', '/api/student/letter', {'version': m2['letter']['version'], 'patch': FULL}]))['j']['version']
             await sp.evaluate(JS, ['POST', '/api/student/letter/submit', {'version': v}])

@@ -126,13 +126,12 @@ const FULL = {
   r = await anon.get(`/api/class/lookup?code=${A.code}`);
   ok(r.status === 200 && r.data.roster.length === 21 && r.data.roster[0].label === '학○○1' && !('name' in r.data.roster[0]), '학급 코드로 명단 조회 시 이름 가림 처리', r.data.roster && r.data.roster[0]);
   const victim = A.pins[4];
-  for (let i = 0; i < 5; i++) await anon.post('/api/student/login', { code: A.code, student_id: victim.student_id, pin: victim.pin === '0000' ? '1111' : '0000' });
-  r = await anon.post('/api/student/login', { code: A.code, student_id: victim.student_id, pin: victim.pin });
-  ok(r.status === 429, 'PIN 5회 실패 시 해당 학생 로그인 잠금');
-  r = await anon.post('/api/student/login', { code: A.code, student_id: A.pins[0].student_id });
-  ok(r.status === 400, '학급 코드+이름만으로는 로그인 불가 (PIN 필수)');
+  r = await new Client('v').post('/api/student/login', { code: A.code, student_id: victim.student_id });
+  ok(r.status === 200, '학급 코드 + 이름만으로 학생 로그인 (PIN 없음)');
+  r = await anon.post('/api/student/login', { code: 'ZZZZ99', student_id: victim.student_id });
+  ok(r.status === 401, '다른 학급 코드로는 그 학생으로 들어갈 수 없음');
   const { s: s1, r: lr } = await loginStudent(A.code, A.pins[0]);
-  ok(lr.status === 200, '올바른 PIN 으로 학생 로그인');
+  ok(lr.status === 200, '학생 로그인');
   const { s: s2 } = await loginStudent(A.code, A.pins[1]);
 
   // ---------------------------------------------------------- 4. 작성·자동 저장·버전
@@ -242,8 +241,6 @@ const FULL = {
   ok(r.status === 401 || st2.family_pin === want, '예전 가족 비밀번호로는 입장 불가');
   r = await new Client('y').post('/api/parent/pin-login', { code: A.code, number: 2, pin: want });
   ok(r.status === 200, '새 가족 비밀번호로 입장');
-  r = await t1.post(`/api/teacher/students/${st2.id}/family-pin`, { pin: pinOf(2) });
-  ok(r.status === 400 && r.data.error === 'same_as_student_pin', '학생 PIN과 같은 가족 비밀번호는 거부');
   r = await t1.post(`/api/teacher/students/${st2.id}/family-pin`, { pin: '12a4' });
   ok(r.status === 400, '숫자 4자리가 아니면 거부');
   r = await t2.post(`/api/teacher/students/${st2.id}/family-pin`, { pin: '3333' });

@@ -191,24 +191,18 @@ async function classLookup(env, request, url) {
 }
 
 async function studentLogin(env, request, body) {
+  // 학생은 학급 코드 + 번호·이름만으로 들어와요 (PIN 없음). 가족 비밀번호는 보호자 화면에서만 써요.
   const code = str(body.code, 12, { required: true, label: '학급 코드' }).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const studentId = str(body.student_id, 64, { required: true, label: '이름' });
-  const pin = str(body.pin, 8, { required: true, label: 'PIN' }).replace(/\D/g, '');
   const ipKey = `slogin-ip:${ip(request)}`;
-  const stKey = `slogin:${studentId}`;
   await assertNotLocked(env, ipKey);
-  await assertNotLocked(env, stKey);
   const st = await env.DB.prepare(`
-    SELECT st.id, st.pin_hash FROM students st JOIN classes c ON c.id = st.class_id WHERE st.id = ? AND c.code = ?`)
+    SELECT st.id FROM students st JOIN classes c ON c.id = st.class_id WHERE st.id = ? AND c.code = ?`)
     .bind(studentId, code).first();
-  if (st && !st.pin_hash) throw new HttpError(403, 'pin_not_set', '아직 PIN이 없어요. 선생님께 PIN을 받아 주세요.');
-  const ok = st && timingSafeEqualHex(await hmac(pepper(env), `pin:${st.id}:${pin}`), st.pin_hash);
-  if (!ok) {
+  if (!st) {
     await recordFailure(env, ipKey, 40, 10 * 60e3, 10 * 60e3);
-    if (st) await recordFailure(env, stKey, 5, 10 * 60e3, 5 * 60e3);
-    throw new HttpError(401, 'bad_pin', 'PIN이 맞지 않아요. 다시 확인해 주세요.');
+    throw new HttpError(401, 'bad_student', '학급 코드와 이름을 다시 확인해 주세요.');
   }
-  await clearFailures(env, stKey);
   const cookie = await createSession(env, 'student', st.id);
   return json({ ok: true }, 200, { 'Set-Cookie': cookie });
 }
@@ -439,7 +433,6 @@ async function setFamilyPin(env, request, studentId, body) {
   } else {
     pin = String(body.pin).trim();
     if (!FPIN_RE.test(pin)) throw new HttpError(400, 'bad_family_pin', '가족 비밀번호는 숫자 4자리로 정해 주세요.');
-    if (await sameAsStudentPin(env, st, pin)) throw new HttpError(400, 'same_as_student_pin', '학생 PIN과 같은 번호는 쓸 수 없어요. 다른 숫자로 정해 주세요.');
   }
   const now = clock();
   await env.DB.batch([

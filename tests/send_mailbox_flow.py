@@ -12,7 +12,7 @@ def ok(c, n): R.append(('PASS' if c else 'FAIL') + '  ' + n)
 async def login(pg, seed, idx, key):
     await pg.goto(BASE + '/student/login')
     await pg.fill('#class-code', seed['class_code']); await pg.get_by_role('button', name='확인').click(); await pg.wait_for_timeout(400)
-    await pg.select_option('#student-select', index=idx); await pg.fill('#pin', seed[key]['pin'])
+    await pg.select_option('#student-select', index=idx)
     await pg.get_by_role('button', name='입장하기').click(); await pg.wait_for_timeout(1000)
 
 JS_API = """async ([m, p, b]) => { const r = await fetch(p, { method: m, headers: { 'X-Santa': '1', 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json().catch(() => null) }; }"""

@@ -292,9 +292,12 @@ async function homeView(rerender) {
     h('div', { class: 'card', style: { display: 'flex', gap: '14px', alignItems: 'center' } },
       img('/assets/characters/girl_letter.png', '', { width: 90, 'aria-hidden': 'true' }),
       h('div', null, h('h1', { class: 'title-md' }, `환영합니다! 산타 우체국장 ${state.me.teacher.display_name} 선생님`),
-        h('p', null, `${d.class.name} · 학급 코드 `, h('strong', { style: { fontSize: '20px', letterSpacing: '.08em' } }, d.class.code)))),
+        h('p', null, `${d.class.name} · 학급 코드 `, h('strong', { style: { fontSize: '20px', letterSpacing: '.08em' } }, d.class.code)),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
+          h('button', { type: 'button', class: 'mini-btn green', onclick: () => showJoinQr(d.class) }, '학생 입장 QR 보기'),
+          h('button', { type: 'button', class: 'mini-btn', onclick: () => copyJoinLink(d.class) }, '학생 입장 링크 복사')))),
     h('div', { class: 'menu-grid' },
-      card('students', '학생 관리', '명단과 PIN을 관리해요', '/assets/icons/book.png'),
+      card('students', '학생 관리', '명단과 가족 비밀번호를 관리해요', '/assets/icons/book.png'),
       card('review', '편지 검토', '읽고 고치거나 수정을 요청해요', '/assets/icons/letter.png'),
       card('delivery', '배달 관리', '공개 시각 · 가족 비밀번호 · QR 링크', '/assets/icons/gift.png'),
       card('progress', '진행 상황', '우리 반 전체 현황', '/assets/icons/star.png')),
@@ -383,12 +386,12 @@ async function studentsView(rerender) {
 
   const table = h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
     h('caption', { class: 'sr-only' }, '학생 명단'),
-    h('thead', null, h('tr', null, ['번호', '이름', 'PIN', '관리'].map((t) => h('th', { scope: 'col' }, t)))),
+    h('thead', null, h('tr', null, ['번호', '이름', '가족 비밀번호 (보호자용)', '관리'].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', null, d.students.map((s) => h('tr', null,
       h('td', { class: 'num' }, s.number), h('td', null, s.name),
-      h('td', null, s.has_pin ? h('span', { class: 'chip chip-approved' }, '발급됨') : h('span', { class: 'chip chip-empty' }, '없음')),
+      h('td', null, h('code', { class: 'fam-pin-cell', 'aria-label': `가족 비밀번호 ${(s.family_pin || '').split('').join(' ')}` }, s.family_pin || '----')),
       h('td', null, h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'mini-btn', onclick: () => issue({ student_id: s.id }, 'PIN') }, s.has_pin ? 'PIN 초기화' : 'PIN 발급'),
+        h('button', { type: 'button', class: 'mini-btn', onclick: () => editFamilyPin(s, d.class, rerender) }, '가족 비밀번호 바꾸기'),
         h('button', { type: 'button', class: 'mini-btn', onclick: () => editStudent(s, rerender) }, '수정'),
         h('button', { type: 'button', class: 'mini-btn red', onclick: () => deleteStudent(s, rerender) }, '삭제'))))))));
 
@@ -398,7 +401,9 @@ async function studentsView(rerender) {
       h('div', { class: 'form-row', style: { marginTop: '10px' } },
         h('div', { class: 'field' }, h('label', { for: 'c-name' }, '학급 이름'), cName),
         h('div', { class: 'field' }, h('label', { for: 'c-code' }, '학급 코드'), cCode),
-        saveClass)),
+        saveClass,
+        h('button', { type: 'button', class: 'mini-btn', onclick: () => showJoinQr(d.class) }, '학생 입장 QR')),
+      h('p', { class: 'help', style: { marginTop: '6px' } }, '[학생 입장 QR]을 전자칠판에 띄우거나 인쇄하면, 학생이 카메라로 찍어 학급 코드 입력 없이 바로 들어와요.')),
     h('section', { class: 'card', 'aria-labelledby': 'rs-t' },
       h('h2', { id: 'rs-t', class: 'section-title' }, img('/assets/icons/book.png', '', { 'aria-hidden': 'true' }), '명단 붙여 넣기 (번호 / 이름 2열)'),
       h('p', { class: 'help', style: { margin: '6px 0' } }, '엑셀·한글 표에서 두 열을 복사해 붙여 넣으면 탭과 줄바꿈을 자동으로 나눠요. 같은 번호가 이미 있으면 이름만 바뀌고 편지는 그대로 남아요. 최대 40명.'),
@@ -407,9 +412,8 @@ async function studentsView(rerender) {
       h('div', { style: { display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '10px' } },
         h('h2', { id: 'sl2-t', class: 'section-title' }, `학생 명단 (${d.students.length}명)`),
         h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-          h('button', { type: 'button', class: 'mini-btn green', onclick: () => issue({ only_missing: true }) }, 'PIN 없는 학생 모두 발급'),
-          h('button', { type: 'button', class: 'mini-btn', onclick: async () => { if (await confirmDialog({ title: '모든 학생 PIN 새로 발급', message: '지금 쓰는 PIN은 모두 사용할 수 없게 돼요. 계속할까요?', okLabel: '새로 발급' })) issue({ only_missing: false }); } }, '전체 PIN 새로 발급'))),
-      h('p', { class: 'help', style: { marginBottom: '8px' } }, 'PIN은 보안을 위해 발급할 때 한 번만 보여요. 발급 화면에서 바로 인쇄해 나눠 주세요. 잊어버리면 [PIN 초기화]를 누르면 돼요.'),
+          d.students.length ? h('button', { type: 'button', class: 'mini-btn green', onclick: () => printFamilyCards(d.class, d.students) }, '가족 안내 카드 인쇄') : null)),
+      h('p', { class: 'help', style: { marginBottom: '8px' } }, '학생은 학급 코드(또는 입장 QR)와 번호·이름만으로 들어와요. 가족 비밀번호 4자리는 보호자가 편지를 열 때만 써요. 자동으로 만들어지고, [가족 비밀번호 바꾸기]로 원하는 숫자로 정할 수 있어요.'),
       d.students.length ? table : h('p', { class: 'notice' }, '아직 학생이 없어요.')));
 }
 
@@ -469,6 +473,56 @@ function qrSvg(text) {
   return wrap;
 }
 
+/** 학생 입장 주소: 학급 코드가 미리 들어간 로그인 화면 */
+export function studentJoinUrl(code) {
+  const c = encodeURIComponent(code);
+  if (window.SANTA_DEMO) return `${location.href.split('#')[0]}#/student/login?c=${c}`;
+  return `${location.origin}/student/login?c=${c}`;
+}
+
+async function copyJoinLink(cls) {
+  const url = studentJoinUrl(cls.code);
+  try { await navigator.clipboard.writeText(url); toast('학생 입장 링크를 복사했어요.'); }
+  catch { window.prompt('아래 링크를 복사해 주세요.', url); }
+}
+
+function joinCard(cls) {
+  return h('div', { class: 'print-card join-card' },
+    h('h3', null, '어린이 산타 입장 QR'),
+    qrSvg(studentJoinUrl(cls.code)),
+    h('p', null, `${cls.name} · 학급 코드 `, h('b', null, cls.code)),
+    h('p', { class: 'small' }, '휴대폰·태블릿 카메라로 비추면 우리 반 입장 화면이 열려요. 내 번호와 이름을 고르고 [입장하기]를 누르면 돼요.'));
+}
+
+/** 전자칠판에 크게 띄우는 학생 입장 QR */
+function showJoinBig(cls) {
+  const close = () => { back.remove(); removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const back = h('div', { class: 'join-big', role: 'dialog', 'aria-modal': 'true', 'aria-label': '학생 입장 QR 크게 보기', onclick: (e) => { if (e.target === back) close(); } },
+    h('div', { class: 'join-big-inner' },
+      h('h2', null, '🎅 어린이 산타, 카메라로 비춰 보세요!'),
+      qrSvg(studentJoinUrl(cls.code)),
+      h('p', { class: 'join-big-code' }, '학급 코드 ', h('b', null, cls.code)),
+      h('button', { type: 'button', class: 'mini-btn', onclick: close }, '닫기')));
+  addEventListener('keydown', onKey);
+  document.body.append(back);
+  back.querySelector('button').focus();
+}
+
+function showJoinQr(cls) {
+  const url = studentJoinUrl(cls.code);
+  const body = h('div', { style: { display: 'grid', gap: '12px', justifyItems: 'center', textAlign: 'center' } },
+    h('div', { class: 'join-qr-box' }, qrSvg(url)),
+    h('p', null, `${cls.name} · 학급 코드 `, h('strong', { style: { fontSize: '20px', letterSpacing: '.08em' } }, cls.code)),
+    h('p', { class: 'help' }, 'QR을 찍으면 학급 코드가 이미 들어간 입장 화면이 열려요. 학생은 번호·이름만 고르면 바로 들어와요. 우리 반 안에서만 보여 주세요.'),
+    h('code', { class: 'join-url' }, url),
+    h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } },
+      h('button', { type: 'button', class: 'mini-btn green', onclick: () => showJoinBig(cls) }, '전자칠판에 크게 띄우기'),
+      h('button', { type: 'button', class: 'mini-btn', onclick: () => copyJoinLink(cls) }, '링크 복사'),
+      h('button', { type: 'button', class: 'mini-btn', onclick: () => printNodes(`${cls.name} 학생 입장 QR`, Array.from({ length: 6 }, () => joinCard(cls))) }, '입장 QR 카드 인쇄 (6장)')));
+  confirmDialog({ title: '학생 입장 QR', okLabel: '닫기', cancelLabel: '', body });
+}
+
 function siteHome() { return window.SANTA_DEMO ? location.href.split('#')[0] + '#/parent' : `${location.origin}/parent`; }
 
 /** 가족 안내 카드: 학급 코드 + 학생 번호 + 가족 비밀번호 (QR이 있으면 함께) */
@@ -499,7 +553,7 @@ async function editFamilyPin(s, cls, rerender) {
   const autoBtn = h('button', { type: 'button', class: 'mini-btn', onclick: () => { auto = true; input.value = ''; input.placeholder = '자동'; } }, '무작위로 새로 만들기');
   const ok = await confirmDialog({ title: `${s.number}번 ${s.name} · 가족 비밀번호`, okLabel: '저장', cancelLabel: '취소',
     body: h('div', { style: { display: 'grid', gap: '10px', justifyItems: 'start' } },
-      h('label', { for: 'fpin-in' }, '숫자 4자리로 정해 주세요. (학생 PIN과 같은 번호는 쓸 수 없어요)'),
+      h('label', { for: 'fpin-in' }, '숫자 4자리로 정해 주세요.'),
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, input, autoBtn),
       h('p', { class: 'help' }, '바꾸면 예전 비밀번호로 열어 둔 보호자 화면은 로그아웃돼요. QR 비밀 링크는 그대로 쓸 수 있어요.'), err) });
   if (!ok) return;
