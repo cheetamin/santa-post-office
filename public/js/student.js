@@ -1,5 +1,5 @@
 // 학생 화면: 홈 / 마음 떠올리기 / 편지 쓰기 / 꾸미기 / 보내기 / 나의 산타 우체통
-import { h, img, deco, btn, toast, errMsg, confirmDialog, countdown, renderLetter, renderEnvelope, stickerEl, AutoSaver, statusChip, todayKST, formatKST, surveyDialog } from './ui.js';
+import { h, img, deco, btn, toast, errMsg, confirmDialog, countdown, renderLetter, renderEnvelope, stickerEl, AutoSaver, statusChip, todayKST, formatKST, surveyDialog, zoomButton } from './ui.js';
 import { api, serverNow, sleep } from './api.js';
 import { go, link, render } from './router.js';
 import { sceneInterior } from './layout.js';
@@ -210,7 +210,7 @@ export async function reflection() {
     return h('section', { class: `rf-card ${ta.value.trim() ? 'filled' : ''}` },
       img(`/assets/ui2/${Q_IMG[q.key]}.webp`, '', { class: 'rf-card-bg', draggable: 'false' }),
       h('label', { for: id, class: 'sr-only' }, `${q.title} — ${q.hint}`),
-      ta, counter);
+      ta, counter, zoomButton(ta, { title: q.title, hint: q.hint, cls: 'rf-zoom' }));
   });
 
   const go2 = async (path) => { await saver.flush(); go(path); };
@@ -291,8 +291,8 @@ export async function write() {
       if (!v) return k === 'ps' ? null : h('p', { class: `${cls || ''} ph` }, `(${LETTER_FIELDS.find((f) => f.key === k).label})`);
       return h('p', { class: cls || '' }, data[k]);
     };
-    preview.replaceChildren(p('recipient', 'b'), p('greeting', 'ind'), p('body', 'ind'), p('closing', 'ind'),
-      h('div', { class: 'gap' }), p('written_date', 'c'), p('sender', 'c b'), (data.ps || '').trim() ? h('div', { class: 'gap' }) : null, p('ps', 'ps'));
+    preview.replaceChildren(...[p('recipient', 'b'), p('greeting', 'ind'), p('body', 'ind'), p('closing', 'ind'),
+      h('div', { class: 'gap' }), p('written_date', 'c'), p('sender', 'c b'), (data.ps || '').trim() ? h('div', { class: 'gap' }) : null, p('ps', 'ps')].filter(Boolean));
     const n = filledCount(data);
     progress.textContent = `${n} / ${requiredCount} 칸 완성`;
     progress.classList.toggle('done', n === requiredCount);
@@ -322,7 +322,8 @@ export async function write() {
       h('img', { class: 'wr-ico', src: `/assets/write/${W_ICON[f.key]}.png`, alt: '', 'aria-hidden': 'true' }),
       h('label', { for: id, class: 'wr-label' }, f.key === 'ps' ? ['추신 ', h('span', { class: 'wr-opt' }, '선택')] : f.label),
       h('p', { class: 'wr-help', id: `${id}-h` }, help, ex ? h('br') : null, ex ? h('small', null, ex) : null),
-      h('div', { class: 'wr-field' }, input, cnt));
+      h('div', { class: `wr-field ${f.key === 'written_date' ? '' : 'has-zoom'}` }, input, cnt,
+        f.key === 'written_date' ? null : zoomButton(input, { title: f.key === 'ps' ? '추신 (선택)' : f.label, hint: help, cls: f.multiline ? 'wr-zoom tall' : 'wr-zoom' })));
   });
 
   const memos = REFLECTION_QUESTIONS.filter((q) => (l.reflection[q.key] || '').trim());

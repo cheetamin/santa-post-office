@@ -334,3 +334,61 @@ export function surveyDialog(role, { save, existing = null, intro = null } = {})
       catch (e) { err.textContent = errMsg(e); err.hidden = false; return false; }
     } });
 }
+
+// ------------------------------------------------------------ 크게 보기 (입력 칸 확대)
+const ZOOM_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="#FFF6D8" stroke="#7A4A1E" stroke-width="2.2"/><path d="M14.6 14.6L20 20" stroke="#7A4A1E" stroke-width="2.8" stroke-linecap="round"/><path d="M7.4 10h5.2M10 7.4v5.2" stroke="#C0392B" stroke-width="2" stroke-linecap="round"/></svg>';
+
+/** 입력 칸 옆 [크게] 버튼: 누르면 화면 가득 큰 글씨로 보고 고칠 수 있어요. 원래 칸과 실시간으로 이어져요. */
+export function zoomButton(field, { title = '', hint = '', cls = '' } = {}) {
+  const b = h('button', { type: 'button', class: `zoom-btn ${cls}`, title: '크게 보기', 'aria-label': `${title} 크게 보기` },
+    h('span', { class: 'zoom-ico', 'aria-hidden': 'true' }), h('span', { class: 'zoom-txt' }, '크게'));
+  b.querySelector('.zoom-ico').innerHTML = ZOOM_SVG; // 고정된 아이콘 SVG
+  b.addEventListener('click', (e) => { e.preventDefault(); openZoom(field, { title, hint }); });
+  return b;
+}
+
+export function openZoom(field, { title = '', hint = '' } = {}) {
+  const single = field.tagName === 'INPUT';
+  const readOnly = field.readOnly || field.disabled;
+  const max = Number(field.getAttribute('maxlength')) || 0;
+  const prev = document.activeElement;
+  const ta = h('textarea', { class: `zoom-input ${single ? 'single' : ''}`, id: 'zoom-input', placeholder: field.placeholder || '', readonly: readOnly, maxlength: max ? String(max) : null, spellcheck: 'false' });
+  ta.value = field.value;
+  const cnt = h('span', { class: 'zoom-cnt', 'aria-live': 'off' });
+  const showCnt = () => { cnt.textContent = max ? `${ta.value.length} / ${max}자` : `${ta.value.length}자`; };
+  showCnt();
+  const sizes = ['s', 'm', 'l'];
+  let size = 1;
+  try { size = Math.max(0, Math.min(2, Number(localStorage.getItem('santa-zoom-size') ?? 1))); } catch { /* */ }
+  const back = h('div', { class: 'zoom-back', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'zoom-title' });
+  const applySize = () => { back.dataset.size = sizes[size]; try { localStorage.setItem('santa-zoom-size', String(size)); } catch { /* */ } };
+  const sizeBtn = (lbl, d, aria) => h('button', { type: 'button', class: 'zoom-size', 'aria-label': aria, onclick: () => { size = Math.max(0, Math.min(2, size + d)); applySize(); ta.focus(); } }, lbl);
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('zoom-open'); (prev && prev.focus) ? prev.focus({ preventScroll: true }) : null; };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    if (single && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); close(); }
+  };
+  ta.addEventListener('input', () => {
+    if (single && /\n/.test(ta.value)) ta.value = ta.value.replace(/\n+/g, ' ');
+    showCnt();
+    if (readOnly) return;
+    field.value = ta.value;
+    field.dispatchEvent(new Event('input', { bubbles: true })); // 원래 칸의 자동 저장·미리보기가 그대로 움직여요
+  });
+  back.append(h('div', { class: 'zoom-panel' },
+    h('div', { class: 'zoom-head' },
+      h('h2', { id: 'zoom-title' }, title || '크게 보기'),
+      h('div', { class: 'zoom-tools' }, sizeBtn('가-', -1, '글씨 작게'), sizeBtn('가+', 1, '글씨 크게'))),
+    hint ? h('p', { class: 'zoom-hint' }, hint) : null,
+    h('label', { for: 'zoom-input', class: 'sr-only' }, title),
+    ta,
+    h('div', { class: 'zoom-foot' }, cnt,
+      btn(readOnly ? '닫기' : '다 썼어요', { size: 'btn-sm', width: 'zoom-done', onclick: close }))));
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  applySize();
+  document.addEventListener('keydown', onKey, true);
+  document.body.classList.add('zoom-open');
+  document.body.append(back);
+  ta.focus({ preventScroll: true });
+  const end = ta.value.length; try { ta.setSelectionRange(end, end); } catch { /* */ }
+}
