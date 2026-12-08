@@ -18,3 +18,8 @@ migrations_dir = "migrations"
 
 [observability]
 enabled = true
+
+# 학급 배경음악: 기본은 D1(bgm_chunks)에 보관. R2를 켜면 아래 주석을 풀어 R2로 보관합니다.
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "santa-post-office-media"

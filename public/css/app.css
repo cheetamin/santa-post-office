@@ -1993,3 +1993,19 @@ body.zoom-open { overflow: hidden; }
   .wr-field.has-zoom .wr-area { padding-right: 44px; }
 }
 @media print { .zoom-btn { display: none !important; } }
+
+/* ---------- 우리 반 캐롤 버튼 (학부모 화면) ---------- */
+.bgm-btn { position: fixed; right: 14px; bottom: 14px; z-index: 70; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px 10px 12px;
+  border-radius: 999px; border: 3px solid #FFE3A8; background: #8B4A1C; color: #FFF6E8; font-family: var(--font-title); font-size: 17px; cursor: pointer;
+  box-shadow: 0 5px 0 #5E2C0E, 0 8px 18px rgba(0,0,0,.25); }
+.bgm-btn .bgm-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #FFF6E8; font-size: 17px; }
+.bgm-btn.on { background: #C62828; box-shadow: 0 5px 0 #7E1414, 0 8px 18px rgba(0,0,0,.25); }
+.bgm-btn.on .bgm-ico { animation: bgmBeat 1.2s ease-in-out infinite; }
+@keyframes bgmBeat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .bgm-btn.on .bgm-ico { animation: none; } }
+.bgm-btn:focus-visible { outline: 3px solid #1E63D6; outline-offset: 3px; }
+@media print { .bgm-btn { display: none !important; } }
+/* 선생님 관리실: 배경음악 카드 */
+.bgm-card audio { width: min(100%, 420px); margin-top: 6px; }
+.bgm-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.bgm-file { font-family: var(--font-title); color: var(--wood); }

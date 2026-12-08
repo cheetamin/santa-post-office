@@ -1,6 +1,6 @@
 // 교사 관리실
 import { h, img, deco, btn, toast, errMsg, confirmDialog, renderLetter, statusChip, formatKST, toKSTInput, fromKSTInput, surveyDialog } from './ui.js';
-import { api, serverNow } from './api.js';
+import { api, apiUpload, serverNow } from './api.js';
 import { go, link } from './router.js';
 import { sceneInterior } from './layout.js';
 import { LETTER_FIELDS, REFLECTION_QUESTIONS, DEFAULT_OPENS_AT, SURVEYS, REGIONS } from './shared.js';
@@ -349,6 +349,51 @@ export function parseRoster(text) {
   return { rows, errors };
 }
 
+function bgmCard(cls, rerender) {
+  const b = cls.bgm;
+  const fmtSize = (n) => n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`;
+  const file = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.ogg', id: 'bgm-file', class: 'sr-only' });
+  const status = h('p', { class: 'help', 'aria-live': 'polite' });
+  const pick = h('label', { for: 'bgm-file', class: 'mini-btn green', style: { cursor: 'pointer' } }, b ? '다른 캐롤로 바꾸기' : '캐롤 파일 올리기');
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0];
+    if (!f) return;
+    if (f.size > 20 * 1024 * 1024) { toast('20MB 이하 파일만 올릴 수 있어요.', { error: true }); file.value = ''; return; }
+    status.textContent = `「${f.name}」 올리는 중… 잠시만 기다려 주세요.`;
+    try { await apiUpload('PUT', `/api/teacher/classes/${cls.id}/bgm`, f); toast('우리 반 캐롤을 올렸어요.'); rerender(); }
+    catch (e) { status.textContent = ''; toast(errMsg(e), { error: true }); }
+    file.value = '';
+  });
+  const kids = [
+    h('h2', { id: 'bgm-t', class: 'section-title' }, h('span', { 'aria-hidden': 'true', style: { fontSize: '26px' } }, '🎵'), '배경음악 (학부모 편지 열기 화면)'),
+    h('p', { class: 'help', style: { margin: '6px 0' } }, '우리 반이 녹음한 캐롤을 올리면, 보호자가 [편지 열어 보기]를 누르는 순간 잔잔하게 흘러나와요. 오른쪽 아래 🎵 버튼으로 언제든 끄고 켤 수 있어요. (mp3·m4a·wav, 20MB 이하)'),
+  ];
+  if (b) {
+    const preview = h('audio', { controls: true, preload: 'none', src: `/api/teacher/classes/${cls.id}/bgm?v=${b.v}` });
+    const vol = h('input', { type: 'range', min: 5, max: 100, step: 5, value: b.volume, id: 'bgm-vol', style: { width: '160px' } });
+    const volTxt = h('span', null, `${b.volume}%`);
+    vol.addEventListener('input', () => { volTxt.textContent = `${vol.value}%`; preview.volume = vol.value / 100; });
+    vol.addEventListener('change', async () => {
+      try { await api('PATCH', `/api/teacher/classes/${cls.id}/bgm`, { volume: Number(vol.value) }); toast('음량을 저장했어요.'); }
+      catch (e) { toast(errMsg(e), { error: true }); }
+    });
+    const del = h('button', { type: 'button', class: 'mini-btn red', onclick: async () => {
+      const ok = await confirmDialog({ title: '배경음악 삭제', body: h('p', null, '올린 캐롤을 지울까요? 학부모 화면에서도 더 이상 나오지 않아요.'), okLabel: '삭제', cancelLabel: '취소' });
+      if (!ok) return;
+      try { await api('DELETE', `/api/teacher/classes/${cls.id}/bgm`); toast('배경음악을 지웠어요.'); rerender(); }
+      catch (e) { toast(errMsg(e), { error: true }); }
+    } }, '삭제');
+    kids.push(
+      h('p', { class: 'bgm-file' }, `🎶 ${b.name} · ${fmtSize(b.size)}`),
+      preview,
+      h('div', { class: 'bgm-row' }, h('label', { for: 'bgm-vol' }, '학부모 화면 음량'), vol, volTxt, pick, file, del));
+  } else {
+    kids.push(h('div', { class: 'bgm-row' }, pick, file));
+  }
+  kids.push(status, h('p', { class: 'help', style: { marginTop: '8px' } }, '※ 학생 목소리가 담긴 녹음이므로, 올리기 전에 보호자 동의를 받아 주세요. 이 반 보호자(가족 비밀번호·비밀 링크)만 편지가 열린 뒤에 들을 수 있어요.'));
+  return h('section', { class: 'card bgm-card', 'aria-labelledby': 'bgm-t' }, ...kids);
+}
+
 async function studentsView(rerender) {
   const d = state.detail;
   const cName = h('input', { class: 'input', id: 'c-name', maxlength: '40' }); cName.value = d.class.name;
@@ -413,6 +458,7 @@ async function studentsView(rerender) {
         saveClass,
         h('button', { type: 'button', class: 'mini-btn', onclick: () => showJoinQr(d.class) }, '학생 입장 QR')),
       h('p', { class: 'help', style: { marginTop: '6px' } }, '[학생 입장 QR]을 전자칠판에 띄우거나 인쇄하면, 학생이 카메라로 찍어 학급 코드 입력 없이 바로 들어와요.')),
+    bgmCard(d.class, rerender),
     h('section', { class: 'card', 'aria-labelledby': 'rs-t' },
       h('h2', { id: 'rs-t', class: 'section-title' }, img('/assets/icons/book.png', '', { 'aria-hidden': 'true' }), '명단 붙여 넣기 (번호 / 이름 2열)'),
       h('p', { class: 'help', style: { margin: '6px 0' } }, '엑셀·한글 표에서 두 열을 복사해 붙여 넣으면 탭과 줄바꿈을 자동으로 나눠요. 같은 번호가 이미 있으면 이름만 바뀌고 편지는 그대로 남아요. 최대 40명.'),

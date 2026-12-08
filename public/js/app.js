@@ -10,6 +10,7 @@ import * as admin from './admin.js';
 
 import { sceneNight } from './layout.js';
 import { isWide, makeStage } from './stage.js';
+import { stopBgm } from './bgm.js';
 
 const app = document.getElementById('app');
 
@@ -197,6 +198,7 @@ async function mount(handler, path) {
   if (moving) await closeCurtain(lastPath === null ? '우체국 문을 여는 중…' : '다음 화면을 준비하고 있어요…');
   if (seq !== mountSeq) return;
   if (cleanup) { try { cleanup(); } catch { /* */ } cleanup = null; }
+  if (!path.startsWith('/parent')) stopBgm();
   document.querySelectorAll('.modal-back').forEach((m) => m.remove());
   try {
     const out = await handler(path);

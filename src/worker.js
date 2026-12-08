@@ -455,7 +455,8 @@ async function parentStatus(env, request) {
   const sty = await env.DB.prepare('SELECT style_json FROM letters WHERE id = ?').bind(p.letter_id).first();
   const ns = normalizeStyle(safeParse(sty && sty.style_json));
   const fbDone = !!(await readFeedback(env, 'parent', p.letter_id));
-  return json({ server_now: now, opens_at: p.opens_at, state, class_name: p.class_name, has_reply: hasReply, opened: state === 'ready' && !!p.parent_opened_at, feedback_done: fbDone,
+  const bgm = state === 'ready' ? await parentBgmInfo(env, p.class_id) : null;
+  return json({ server_now: now, opens_at: p.opens_at, state, class_name: p.class_name, has_reply: hasReply, bgm, opened: state === 'ready' && !!p.parent_opened_at, feedback_done: fbDone,
     envelope: { envelope: ns.envelope, stamp: ns.stamp } });
 }
 
@@ -474,7 +475,7 @@ async function parentLetter(env, request) {
   }
   const out = letterOut(l);
   delete out.version; delete out.submitted_at; delete out.approved_at; delete out.updated_at; delete out.status;
-  return json({ letter: out, server_now: now });
+  return json({ letter: out, server_now: now, bgm: await parentBgmInfo(env, p.class_id) });
 }
 
 async function parentReplyGet(env, request) {
@@ -744,6 +745,7 @@ async function deleteClass(env, request, classId, body) {
     env.DB.prepare('DELETE FROM classes WHERE id = ?').bind(c.id),
     env.DB.prepare('DELETE FROM audit_events WHERE class_id = ?').bind(c.id),
   ]);
+  if (c.bgm_updated_at) { try { await deleteMedia(env, c.id); } catch { /* */ } }
   return json({ ok: true });
 }
 
@@ -763,7 +765,7 @@ async function classDetail(env, request, classId) {
     WHERE s.class_id = ? ORDER BY s.number`).bind(c.id).all();
   return json({
     server_now: clock(),
-    class: { id: c.id, name: c.name, code: c.code, opens_at: c.opens_at },
+    class: { id: c.id, name: c.name, code: c.code, opens_at: c.opens_at, bgm: bgmInfo(c) },
     students: await Promise.all(results.map(async ({ family_pin_enc, survey_answers, ...r }) => ({ ...r, has_pin: !!r.has_pin, has_reply: !!r.reply_at, reply_at: r.reply_at,
       survey: survey_answers ? { answers: safeParse(survey_answers) || [], comment: r.survey_comment } : null,
       family_pin: await openSmall(pepper(env), family_pin_enc, fpinAad(r.id)) }))),
@@ -1084,12 +1086,132 @@ async function exportClass(env, request, classId) {
   });
 }
 
+// ---------------------------------------------------------------- 학급 배경음악 (학부모 편지 열기 화면)
+// 파일은 R2(MEDIA)에 학급별로 하나만 보관합니다. 선생님(자기 학급)과
+// 편지를 열 수 있는 상태의 보호자만 들을 수 있고, 주소만으로는 받을 수 없어요.
+const BGM_MAX = 20 * 1024 * 1024;
+const BGM_TYPES = new Set(['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/ogg', 'audio/webm']);
+function bgmKey(classId) { return `bgm/${classId}`; }
+function bgmInfo(c) {
+  if (!c.bgm_updated_at) return null;
+  return { name: c.bgm_name, type: c.bgm_type, size: c.bgm_size, volume: c.bgm_volume ?? 60, v: c.bgm_updated_at };
+}
+async function parentBgmInfo(env, classId) {
+  const c = await env.DB.prepare('SELECT bgm_volume, bgm_updated_at FROM classes WHERE id = ?').bind(classId).first();
+  return c && c.bgm_updated_at ? { volume: c.bgm_volume ?? 60, v: c.bgm_updated_at } : null;
+}
+const CHUNK = 1024 * 1024;
+function toB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function fromB64(str) { const bin = atob(str); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+async function putMedia(env, classId, buf, type) {
+  if (env.MEDIA) { await env.MEDIA.put(bgmKey(classId), buf, { httpMetadata: { contentType: type } }); return; }
+  const u8 = new Uint8Array(buf);
+  await env.DB.prepare('DELETE FROM bgm_chunks WHERE class_id = ?').bind(classId).run();
+  for (let i = 0, idx = 0; i < u8.length; i += CHUNK, idx++) {
+    await env.DB.prepare('INSERT INTO bgm_chunks (class_id, idx, data) VALUES (?, ?, ?)').bind(classId, idx, toB64(u8.subarray(i, i + CHUNK))).run();
+  }
+}
+async function deleteMedia(env, classId) {
+  if (env.MEDIA) { try { await env.MEDIA.delete(bgmKey(classId)); } catch { /* */ } }
+  await env.DB.prepare('DELETE FROM bgm_chunks WHERE class_id = ?').bind(classId).run();
+}
+function sniffAudio(buf) {
+  const b = new Uint8Array(buf.slice(0, 12));
+  const asc = (i, n) => String.fromCharCode(...b.slice(i, i + n));
+  if (asc(0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return true; // mp3 / aac(adts)
+  if (asc(4, 4) === 'ftyp') return true; // m4a / mp4
+  if (asc(0, 4) === 'RIFF' && asc(8, 4) === 'WAVE') return true;
+  if (asc(0, 4) === 'OggS') return true;
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return true; // webm
+  return false;
+}
+async function uploadBgm(env, request, classId) {
+  const t = await requireTeacher(env, request);
+  const c = await teacherClass(env, t, classId);
+  const type = String(request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (!BGM_TYPES.has(type)) throw new HttpError(415, 'bad_type', 'mp3, m4a, wav, ogg 같은 소리 파일만 올릴 수 있어요.');
+  const len = Number(request.headers.get('Content-Length') || 0);
+  if (len > BGM_MAX) throw new HttpError(413, 'too_large', '파일이 너무 커요. 20MB 이하로 올려 주세요.');
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength) throw new HttpError(400, 'empty', '파일이 비어 있어요.');
+  if (buf.byteLength > BGM_MAX) throw new HttpError(413, 'too_large', '파일이 너무 커요. 20MB 이하로 올려 주세요.');
+  if (!sniffAudio(buf)) throw new HttpError(415, 'bad_type', '소리 파일이 아닌 것 같아요. mp3, m4a, wav 파일을 올려 주세요.');
+  let name = '';
+  try { name = decodeURIComponent(request.headers.get('X-File-Name') || ''); } catch { name = ''; }
+  name = name.replace(/[\u0000-\u001f<>]/g, '').slice(0, 80) || '우리 반 캐롤';
+  await env.DB.prepare('UPDATE classes SET bgm_updated_at = NULL WHERE id = ?').bind(c.id).run();
+  await putMedia(env, c.id, buf, type);
+  const now = clock();
+  await env.DB.prepare('UPDATE classes SET bgm_name = ?, bgm_type = ?, bgm_size = ?, bgm_updated_at = ? WHERE id = ?')
+    .bind(name, type, buf.byteLength, now, c.id).run();
+  await audit(env, { classId: c.id, role: 'teacher', actorId: t.id, event: 'bgm_uploaded' });
+  return json({ ok: true, bgm: { name, type, size: buf.byteLength, volume: c.bgm_volume ?? 60, v: now } });
+}
+async function updateBgm(env, request, classId, body) {
+  const t = await requireTeacher(env, request);
+  const c = await teacherClass(env, t, classId);
+  const volume = int(body.volume, { min: 5, max: 100, label: '음량' });
+  await env.DB.prepare('UPDATE classes SET bgm_volume = ? WHERE id = ?').bind(volume, c.id).run();
+  return json({ ok: true, volume });
+}
+async function deleteBgm(env, request, classId) {
+  const t = await requireTeacher(env, request);
+  const c = await teacherClass(env, t, classId);
+  await env.DB.prepare('UPDATE classes SET bgm_name = NULL, bgm_type = NULL, bgm_size = NULL, bgm_updated_at = NULL WHERE id = ?').bind(c.id).run();
+  await deleteMedia(env, c.id);
+  await audit(env, { classId: c.id, role: 'teacher', actorId: t.id, event: 'bgm_deleted' });
+  return json({ ok: true });
+}
+async function streamBgm(env, request, classId) {
+  const c = await env.DB.prepare('SELECT bgm_type, bgm_size, bgm_updated_at FROM classes WHERE id = ?').bind(classId).first();
+  if (!c || !c.bgm_updated_at) throw new HttpError(404, 'no_bgm', '배경음악이 없어요.');
+  const size = c.bgm_size;
+  const headers = new Headers({ 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Type': c.bgm_type || 'audio/mpeg' });
+  let start = 0; let end = size - 1; let status = 200;
+  const m = (request.headers.get('Range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  if (m && (m[1] !== '' || m[2] !== '')) {
+    start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+    end = m[1] !== '' && m[2] !== '' ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+    status = 206; headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+  }
+  headers.set('Content-Length', String(end - start + 1));
+  if (env.MEDIA) {
+    const obj = await env.MEDIA.get(bgmKey(classId), { range: { offset: start, length: end - start + 1 } });
+    if (!obj) throw new HttpError(404, 'no_bgm', '배경음악이 없어요.');
+    return new Response(obj.body, { status, headers });
+  }
+  const last = Math.floor(end / CHUNK);
+  let idx = Math.floor(start / CHUNK);
+  const body = new ReadableStream({
+    async pull(ctrl) {
+      if (idx > last) { ctrl.close(); return; }
+      const row = await env.DB.prepare('SELECT data FROM bgm_chunks WHERE class_id = ? AND idx = ?').bind(classId, idx).first();
+      if (!row) { ctrl.error(new Error('missing chunk')); return; }
+      const u8 = fromB64(row.data); const base = idx * CHUNK;
+      idx++;
+      ctrl.enqueue(u8.subarray(Math.max(0, start - base), Math.min(u8.length, end - base + 1)));
+    },
+  });
+  return new Response(body, { status, headers });
+}
+async function teacherBgmFile(env, request, classId) {
+  const t = await requireTeacher(env, request);
+  const c = await teacherClass(env, t, classId);
+  return streamBgm(env, request, c.id);
+}
+async function parentBgmFile(env, request) {
+  const p = await requireParent(env, request);
+  if (parentState(p, clock()) !== 'ready') throw new HttpError(403, 'locked', '편지를 열 수 있을 때 들을 수 있어요.');
+  return streamBgm(env, request, p.class_id);
+}
+
 // ---------------------------------------------------------------- 라우터
 const routes = [];
-function route(method, pattern, handler, { csrf = method !== 'GET' } = {}) {
+function route(method, pattern, handler, { csrf = method !== 'GET', raw = false } = {}) {
   const keys = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-  routes.push({ method, re, keys, handler, csrf });
+  routes.push({ method, re, keys, handler, csrf, raw });
 }
 
 route('GET', '/api/time', () => handleTime());
@@ -1120,6 +1242,7 @@ route('POST', '/api/teacher/login', (env, req, p, body) => teacherLogin(env, req
 route('GET', '/api/teacher/me', (env, req) => teacherMe(env, req));
 route('PATCH', '/api/teacher/me', (env, req, p, body) => teacherUpdateMe(env, req, body));
 route('POST', '/api/teacher/feedback', (env, req, p, body) => teacherFeedback(env, req, body));
+route('GET', '/api/parent/bgm', (env, req) => parentBgmFile(env, req));
 route('POST', '/api/parent/feedback', (env, req, p, body) => parentFeedback(env, req, body));
 route('POST', '/api/admin/login', (env, req, p, body) => adminLogin(env, req, body));
 route('POST', '/api/admin/logout', (env, req) => adminLogout(env, req));
@@ -1131,6 +1254,10 @@ route('POST', '/api/teacher/classes/:id/delete', (env, req, p, body) => deleteCl
 route('POST', '/api/teacher/classes/:id/students', (env, req, p, body) => importStudents(env, req, p.id, body));
 route('POST', '/api/teacher/classes/:id/pins', (env, req, p, body) => issuePins(env, req, p.id, body));
 route('POST', '/api/teacher/classes/:id/approve-all', (env, req, p) => approveAll(env, req, p.id));
+route('PUT', '/api/teacher/classes/:id/bgm', (env, req, p) => uploadBgm(env, req, p.id), { raw: true });
+route('PATCH', '/api/teacher/classes/:id/bgm', (env, req, p, body) => updateBgm(env, req, p.id, body));
+route('DELETE', '/api/teacher/classes/:id/bgm', (env, req, p) => deleteBgm(env, req, p.id));
+route('GET', '/api/teacher/classes/:id/bgm', (env, req, p) => teacherBgmFile(env, req, p.id));
 route('POST', '/api/teacher/classes/:id/parent-links', (env, req, p, body) => issueParentLinks(env, req, p.id, body));
 route('GET', '/api/teacher/classes/:id/export', (env, req, p) => exportClass(env, req, p.id));
 route('PATCH', '/api/teacher/students/:id', (env, req, p, body) => updateStudent(env, req, p.id, body));
@@ -1158,7 +1285,7 @@ export async function handleApi(request, env) {
     const params = {};
     const mm = url.pathname.match(m.re);
     m.keys.forEach((k, i) => { params[k] = decodeURIComponent(mm[i + 1]); });
-    const body = request.method === 'GET' || request.method === 'DELETE' ? {} : await readJson(request);
+    const body = request.method === 'GET' || request.method === 'DELETE' || m.raw ? {} : await readJson(request);
     const res = await m.handler(env, request, params, body, url);
     res.headers.set('X-Server-Time', String(clock()));
     return res;

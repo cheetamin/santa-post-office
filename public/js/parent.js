@@ -5,6 +5,7 @@ import { go, link, render } from './router.js';
 import { sceneParent } from './layout.js';
 import { REPLY_MAX, STAMPS, STICKERS, LETTER_FIELDS, normalizeStyle } from './shared.js';
 import { isWide as isWideScreen, makeStage } from './stage.js';
+import { prepareBgm, startBgm } from './bgm.js';
 // 그림 무대 화면은 화면 비율에 따라 배율이 어색해 쓰지 않습니다(배경 한 장 + 반응형 배치 사용).
 const isWide = () => false && isWideScreen();
 
@@ -156,6 +157,7 @@ function giftStage(initial) {
   const button = (text, cls, onclick, disabled = false) => h('button', { type: 'button', class: `st-btn ${cls}`, style: { width: '100%', height: '100%' }, disabled, 'aria-disabled': disabled ? 'true' : null, onclick },
     h('span', { class: 'st-inner', style: { fontSize: fz(34), paddingLeft: cls === 'locked' ? '9%' : '0' } }, text));
   function paint() {
+    if (st.state === 'ready') prepareBgm(st.bgm);
     env.classList.toggle('glow', st.state === 'ready');
     if (st.state === 'ready') {
       msg.textContent = st.opened ? '이미 열어 본 편지예요. 언제든 다시 읽으실 수 있어요.' : '메리 크리스마스! 이제 편지를 열어 보실 수 있어요.';
@@ -194,6 +196,7 @@ function giftStage(initial) {
   }
   async function openLetter(e) {
     e.currentTarget.disabled = true;
+    startBgm(st.bgm);
     try { cachedLetter = (await api('GET', '/api/parent/letter')).letter; }
     catch (err) { toast(errMsg(err), { error: true }); return recheck(); }
     env.classList.remove('glow'); env.classList.add('opening');
@@ -457,6 +460,7 @@ export async function gift() {
   }
   async function openLetter(b) {
     b.disabled = true;
+    startBgm(st.bgm);
     try {
       const r = await api('GET', '/api/parent/letter');
       cachedLetter = r.letter;
@@ -470,7 +474,7 @@ export async function gift() {
     go('/parent/letter');
   }
   function paint() {
-    if (st.state === 'ready') showReady();
+    if (st.state === 'ready') { prepareBgm(st.bgm); showReady(); }
     else if (st.state === 'not_ready') showNotReady();
     else showWaiting();
   }
@@ -507,7 +511,7 @@ export async function letter() {
   let l = cachedLetter;
   cachedLetter = null;
   if (!l) {
-    try { l = (await api('GET', '/api/parent/letter')).letter; }
+    try { const r = await api('GET', '/api/parent/letter'); l = r.letter; prepareBgm(r.bgm); }
     catch (e) {
       if (e.status === 403 || e.status === 401) { toast(errMsg(e), { error: true }); go('/parent', { replace: true }); return h('div'); }
       throw e;

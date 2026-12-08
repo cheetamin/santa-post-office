@@ -51,3 +51,15 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function syncTime() {
   try { await api('GET', '/api/time'); } catch { /* 오프라인이면 기기 시각 사용 (표시용) */ }
 }
+
+/** 파일을 그대로(원시 본문) 올립니다. 배경음악 업로드용. */
+export async function apiUpload(method, path, file) {
+  const res = await fetch(path, {
+    method, credentials: 'same-origin', cache: 'no-store', body: file,
+    headers: { 'X-Santa': '1', 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || '') },
+  });
+  let data = null;
+  try { data = await res.json(); } catch { data = null; }
+  if (res.ok) return data;
+  throw new ApiError(res.status, data || { error: 'http_' + res.status, message: '파일을 올리지 못했어요.' });
+}
