@@ -35,3 +35,6 @@
 
 /teacher/*
   Cache-Control: no-store
+
+/demo/*
+  Cache-Control: no-store

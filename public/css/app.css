@@ -2009,3 +2009,12 @@ body.zoom-open { overflow: hidden; }
 .bgm-card audio { width: min(100%, 420px); margin-top: 6px; }
 .bgm-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
 .bgm-file { font-family: var(--font-title); color: var(--wood); }
+
+/* ---------- 관리실: 화면 예시 보기 ---------- */
+.ex-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.ex-btn { display: grid; justify-items: center; gap: 4px; padding: 14px 10px; border-radius: 16px; border: 2.5px solid #E6C79C; background: #FFFBF3; color: var(--wood, #783D24); cursor: pointer; font-family: inherit; text-align: center; box-shadow: 0 4px 0 #E6C79C; }
+.ex-btn:hover { background: #FFF3DC; transform: translateY(-1px); }
+.ex-btn:focus-visible { outline: 3px solid #1E63D6; outline-offset: 3px; }
+.ex-btn .ex-emoji { font-size: 30px; }
+.ex-btn b { font-family: var(--font-title); font-size: 18px; }
+.ex-btn small { font-size: 13px; opacity: .85; }

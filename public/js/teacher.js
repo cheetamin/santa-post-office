@@ -306,6 +306,7 @@ async function homeView(rerender) {
         h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } },
           h('button', { type: 'button', class: 'mini-btn green', onclick: () => showJoinQr(d.class) }, '학생 입장 QR 보기'),
           h('button', { type: 'button', class: 'mini-btn', onclick: () => copyJoinLink(d.class) }, '학생 입장 링크 복사')))),
+    exampleCard(),
     h('div', { class: 'menu-grid' },
       card('students', '학생 관리', '명단과 가족 비밀번호를 관리해요', '/assets/icons/book.png'),
       card('review', '편지 검토', '읽고 고치거나 수정을 요청해요', '/assets/icons/letter.png'),
@@ -323,6 +324,20 @@ async function homeView(rerender) {
       d.students.length ? statusTable(d.students, { onView: goReview, cls: d.class, rerender }) : h('p', { class: 'notice' }, '아직 학생이 없어요. [학생 관리]에서 명단을 붙여 넣어 주세요.')),
     h('div', { class: 'sign sign-small', style: { justifySelf: 'center' } }, h('span', null, `편지 공개 일시: ${formatKST(d.class.opens_at)}`)));
 }
+// 화면 예시: 가상의 예시 반으로 학생·학부모 화면을 미리 눌러 봐요 (우리 반 기록과 완전히 분리)
+function exampleCard() {
+  const open = (as) => { if (window.SANTA_DEMO) { toast('지금 이미 예시 화면이에요.'); return; } window.open(`/demo/?as=${as}`, '_blank', 'noopener'); };
+  const btn = (as, emoji, label, sub) => h('button', { type: 'button', class: 'ex-btn', onclick: () => open(as) },
+    h('span', { class: 'ex-emoji', 'aria-hidden': 'true' }, emoji), h('b', null, label), h('small', null, sub));
+  return h('section', { class: 'card ex-card', 'aria-labelledby': 'ex-t' },
+    h('h2', { id: 'ex-t', class: 'section-title' }, h('span', { 'aria-hidden': 'true', style: { fontSize: '24px' } }, '👀'), '화면 예시 보기'),
+    h('p', { class: 'help', style: { margin: '4px 0 10px' } }, '가상의 예시 반으로 아이들과 부모님이 보는 화면을 직접 눌러 볼 수 있어요. 새 창에서 열리고, 예시에서 쓴 내용은 우리 반 기록에 전혀 반영되지 않아요. 수업 전 시연할 때도 좋아요.'),
+    h('div', { class: 'ex-grid' },
+      btn('student', '✏️', '학생 화면', '마음 떠올리기 → 쓰기 → 꾸미기 → 보내기'),
+      btn('parent-wait', '🎁', '학부모(가족) 화면 · 도착 전', '크리스마스까지 남은 시간'),
+      btn('parent-open', '💌', '학부모(가족) 화면 · 편지 열기', '크리스마스 아침에 보는 편지와 답장')));
+}
+
 const stat = (label, n) => h('div', { class: 'stat' }, h('b', null, n), h('span', null, label));
 
 // ------------------------------------------------------------ 학생 관리
