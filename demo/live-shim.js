@@ -106,31 +106,40 @@ if (!ROLES[role]) role = 'student';
 history.replaceState(null, '', location.pathname + (role === 'student' ? '#/student' : '#/parent'));
 
 const origFetch = window.fetch.bind(window);
-const ready = (async () => {
-  const SQL = await window.initSqlJs();
+async function openDb(SQL, fresh) {
   let restored = false;
+  if (fresh) { try { localStorage.removeItem(STORE); localStorage.removeItem(INFO); } catch { /* */ } }
   try {
-    const b64 = localStorage.getItem(STORE);
+    const b64 = fresh ? null : localStorage.getItem(STORE);
     if (b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); db = new SQL.Database(u); restored = true; }
   } catch { restored = false; }
   if (!restored) db = new SQL.Database();
   db.run('PRAGMA foreign_keys = ON;');
   for (const file of ['0001_init.sql', '0002_family_pin.sql', '0003_feedback_admin.sql', '0004_school_region.sql', '0005_class_bgm.sql', '0006_bgm_chunks.sql']) {
-    const sql = await (await origFetch('/demo/migrations/' + file)).text();
+    const sql = await (await origFetch('/demo/migrations/' + file, { cache: 'no-store' })).text();
     if (!restored && file === '0001_init.sql') { db.exec(sql); continue; }
     for (const stmt of sql.split(';').map((x) => x.replace(/--.*$/gm, '').trim()).filter(Boolean)) { try { db.run(stmt); } catch { /* 이미 적용됨 */ } }
   }
   let info = null;
   try { info = JSON.parse(localStorage.getItem(INFO) || 'null'); } catch { info = null; }
-  if (!restored || !info) info = await seed();
+  // 지난번 준비가 중간에 끊겨 예시 반 정보가 없으면, 남은 기록을 지우고 새로 만듭니다.
+  if (!info) { if (restored) return openDb(SQL, true); info = await seed(); }
   await enterAs(role, info);
   return info;
+}
+const ready = (async () => {
+  const SQL = await window.initSqlJs();
+  try { return await openDb(SQL, false); }
+  catch (e) { console.warn('예시 화면을 새로 준비합니다', e && e.message); return openDb(SQL, true); }
 })();
+ready.catch(() => {});
 
 window.fetch = async (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
   if (!url.startsWith('/api/')) return origFetch(input, init);
-  await ready;
+  try { await ready; } catch {
+    return new Response(JSON.stringify({ error: 'example_failed', message: '예시 화면을 준비하지 못했어요. 아래 [예시 처음 상태로]를 누르거나 새로고침해 주세요.' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+  }
   let body;
   if (init.body !== undefined && typeof init.body === 'string') { try { body = JSON.parse(init.body); } catch { body = undefined; } }
   return call(appJar, init.method || 'GET', url, body)
@@ -138,7 +147,7 @@ window.fetch = async (input, init = {}) => {
 };
 
 // ---- 예시 안내 띠
-ready.then(() => {
+function panel() {
   const box = document.createElement('div');
   box.className = 'demo-panel no-print'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', '화면 예시 안내');
   const title = document.createElement('p'); title.className = 'demo-title';
@@ -161,4 +170,6 @@ ready.then(() => {
   document.body.append(box);
   // 화면을 가리지 않도록 잠시 뒤 작게 접어 둡니다.
   setTimeout(() => { if (!box.matches(':hover, :focus-within')) { box.classList.add('folded'); fold.textContent = '👀 예시 안내'; } }, 4000);
-});
+}
+// 준비에 실패해도 [예시 처음 상태로] 버튼은 보이게 합니다.
+ready.then(panel, panel);
