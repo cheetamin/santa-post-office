@@ -250,4 +250,5 @@ setRoutes({
 
 initCurtain();
 initEffects();
-syncTime().finally(render);
+// 시계 맞추기는 화면 그리기와 동시에 (모든 서버 응답이 시각을 함께 알려 줘요)
+syncTime(); render();
