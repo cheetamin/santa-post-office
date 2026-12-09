@@ -3,6 +3,10 @@ name = "santa-post-office"
 main = "src/worker.js"
 compatibility_date = "2025-09-01"
 
+[placement]
+# 데이터베이스(D1)가 싱가포르에 있어서, 서버 코드도 그 가까이에서 돌게 합니다 (DB 왕복 시간 단축)
+region = "aws:ap-southeast-1"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"

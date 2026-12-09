@@ -79,39 +79,48 @@ async function readSession(env, request, role) {
   return row ? { ...row, idHash } : null;
 }
 
+// 세션 확인과 사용자 정보를 한 번의 DB 왕복으로 읽습니다 (속도 개선).
+async function sessionHash(env, request, role) {
+  const token = getCookie(request, SESSION_COOKIE[role]);
+  if (!token || token.length > 100) return null;
+  return hmac(pepper(env), `sess:${token}`);
+}
 async function requireTeacher(env, request) {
-  const s = await readSession(env, request, 'teacher');
-  if (!s) throw new HttpError(401, 'login_required', '선생님 로그인이 필요해요.');
-  const t = await env.DB.prepare('SELECT id, username, display_name, school, region, school_code FROM teachers WHERE id = ?').bind(s.subject_id).first();
+  const idHash = await sessionHash(env, request, 'teacher');
+  const t = idHash && await env.DB.prepare(`SELECT t.id, t.username, t.display_name, t.school, t.region, t.school_code
+    FROM sessions se JOIN teachers t ON t.id = se.subject_id
+    WHERE se.id_hash = ? AND se.role = 'teacher' AND se.expires_at > ?`).bind(idHash, clock()).first();
   if (!t) throw new HttpError(401, 'login_required', '선생님 로그인이 필요해요.');
   return t;
 }
 
 async function requireStudent(env, request) {
-  const s = await readSession(env, request, 'student');
-  if (!s) throw new HttpError(401, 'login_required', '다시 로그인해 주세요.');
+  const idHash = await sessionHash(env, request, 'student');
+  if (!idHash) throw new HttpError(401, 'login_required', '다시 로그인해 주세요.');
   const row = await env.DB.prepare(`
     SELECT st.id AS student_id, st.number, st.name, c.id AS class_id, c.name AS class_name, c.opens_at, l.id AS letter_id
-    FROM students st JOIN classes c ON c.id = st.class_id JOIN letters l ON l.student_id = st.id
-    WHERE st.id = ?`).bind(s.subject_id).first();
+    FROM sessions se JOIN students st ON st.id = se.subject_id JOIN classes c ON c.id = st.class_id JOIN letters l ON l.student_id = st.id
+    WHERE se.id_hash = ? AND se.role = 'student' AND se.expires_at > ?`).bind(idHash, clock()).first();
   if (!row) throw new HttpError(401, 'login_required', '다시 로그인해 주세요.');
   return row;
 }
 
 async function requireParent(env, request) {
-  const s = await readSession(env, request, 'parent');
-  if (!s) throw new HttpError(401, 'link_required', '보호자 비밀 링크로 다시 접속해 주세요.');
+  const idHash = await sessionHash(env, request, 'parent');
+  if (!idHash) throw new HttpError(401, 'link_required', '보호자 비밀 링크로 다시 접속해 주세요.');
   const row = await env.DB.prepare(`
-    SELECT pa.id AS access_id, l.id AS letter_id, l.status, l.parent_opened_at, c.id AS class_id, c.name AS class_name, c.opens_at
-    FROM parent_access pa JOIN letters l ON l.id = pa.letter_id
-    JOIN students st ON st.id = l.student_id JOIN classes c ON c.id = st.class_id
-    WHERE pa.id = ? AND pa.revoked_at IS NULL`).bind(s.subject_id).first();
-  if (!row) throw new HttpError(401, 'link_revoked', '이 링크는 더 이상 사용할 수 없어요. 선생님께 새 링크를 받아 주세요.');
+    SELECT pa.id AS access_id, pa.revoked_at, l.id AS letter_id, l.status, l.parent_opened_at, l.style_json, c.id AS class_id, c.name AS class_name, c.opens_at, c.bgm_volume, c.bgm_updated_at
+    FROM sessions se LEFT JOIN parent_access pa ON pa.id = se.subject_id LEFT JOIN letters l ON l.id = pa.letter_id
+    LEFT JOIN students st ON st.id = l.student_id LEFT JOIN classes c ON c.id = st.class_id
+    WHERE se.id_hash = ? AND se.role = 'parent' AND se.expires_at > ?`).bind(idHash, clock()).first();
+  if (!row) throw new HttpError(401, 'link_required', '보호자 비밀 링크로 다시 접속해 주세요.');
+  if (!row.access_id || row.revoked_at || !row.letter_id) throw new HttpError(401, 'link_revoked', '이 링크는 더 이상 사용할 수 없어요. 선생님께 새 링크를 받아 주세요.');
   return row;
 }
 
 async function teacherClass(env, teacher, classId) {
-  const c = await env.DB.prepare('SELECT * FROM classes WHERE id = ? AND teacher_id = ?').bind(classId, teacher.id).first();
+  const c = await env.DB.prepare(`SELECT c.*, NOT EXISTS (SELECT 1 FROM students s WHERE s.class_id = c.id AND s.family_pin_enc IS NULL) AS pins_checked
+    FROM classes c WHERE c.id = ? AND c.teacher_id = ?`).bind(classId, teacher.id).first();
   if (!c) throw new HttpError(404, 'not_found', '학급을 찾을 수 없어요.');
   return c;
 }
@@ -209,17 +218,14 @@ async function studentLogin(env, request, body) {
 
 async function studentMe(env, request) {
   const me = await requireStudent(env, request);
-  const l = await env.DB.prepare('SELECT * FROM letters WHERE id = ?').bind(me.letter_id).first();
-  const { results: edits } = await env.DB.prepare(
-    'SELECT id, field, before_text, after_text, note, created_at, seen_at FROM letter_edits WHERE letter_id = ? ORDER BY created_at DESC LIMIT 50',
-  ).bind(l.id).all();
   const now = clock();
-  let replyArrived = false, replyRead = false;
-  if (now >= me.opens_at) {
-    const rr = await env.DB.prepare('SELECT student_read_at FROM replies WHERE letter_id = ?').bind(l.id).first();
-    replyArrived = !!rr; replyRead = !!(rr && rr.student_read_at);
-  }
-  const survey = await readFeedback(env, 'student', me.student_id);
+  const [l, { results: edits }, rr, survey] = await Promise.all([
+    env.DB.prepare('SELECT * FROM letters WHERE id = ?').bind(me.letter_id).first(),
+    env.DB.prepare('SELECT id, field, before_text, after_text, note, created_at, seen_at FROM letter_edits WHERE letter_id = ? ORDER BY created_at DESC LIMIT 50').bind(me.letter_id).all(),
+    now >= me.opens_at ? env.DB.prepare('SELECT student_read_at FROM replies WHERE letter_id = ?').bind(me.letter_id).first() : null,
+    readFeedback(env, 'student', me.student_id),
+  ]);
+  const replyArrived = !!rr; const replyRead = !!(rr && rr.student_read_at);
   return json({
     server_now: now,
     student: { number: me.number, name: me.name },
@@ -448,14 +454,15 @@ async function parentStatus(env, request) {
   const p = await requireParent(env, request);
   const now = clock();
   const state = parentState(p, now);
-  let hasReply = false;
-  if (state === 'ready') hasReply = !!(await env.DB.prepare('SELECT 1 AS x FROM replies WHERE letter_id = ?').bind(p.letter_id).first());
   // 공개 전에는 편지 본문·받는 사람·학생 이름 등 어떤 내용도 내려보내지 않습니다.
   // 봉투 색과 우표만은 선물함 겉모습을 위해 보냅니다 (글 내용 없음).
-  const sty = await env.DB.prepare('SELECT style_json FROM letters WHERE id = ?').bind(p.letter_id).first();
-  const ns = normalizeStyle(safeParse(sty && sty.style_json));
-  const fbDone = !!(await readFeedback(env, 'parent', p.letter_id));
-  const bgm = state === 'ready' ? await parentBgmInfo(env, p.class_id) : null;
+  const [rep, fb] = await Promise.all([
+    state === 'ready' ? env.DB.prepare('SELECT 1 AS x FROM replies WHERE letter_id = ?').bind(p.letter_id).first() : null,
+    readFeedback(env, 'parent', p.letter_id),
+  ]);
+  const hasReply = !!rep; const fbDone = !!fb;
+  const ns = normalizeStyle(safeParse(p.style_json));
+  const bgm = state === 'ready' && p.bgm_updated_at ? { volume: p.bgm_volume ?? 60, v: p.bgm_updated_at } : null;
   return json({ server_now: now, opens_at: p.opens_at, state, class_name: p.class_name, has_reply: hasReply, bgm, opened: state === 'ready' && !!p.parent_opened_at, feedback_done: fbDone,
     envelope: { envelope: ns.envelope, stamp: ns.stamp } });
 }
@@ -475,7 +482,7 @@ async function parentLetter(env, request) {
   }
   const out = letterOut(l);
   delete out.version; delete out.submitted_at; delete out.approved_at; delete out.updated_at; delete out.status;
-  return json({ letter: out, server_now: now, bgm: await parentBgmInfo(env, p.class_id) });
+  return json({ letter: out, server_now: now, bgm: p.bgm_updated_at ? { volume: p.bgm_volume ?? 60, v: p.bgm_updated_at } : null });
 }
 
 async function parentReplyGet(env, request) {
@@ -660,11 +667,10 @@ async function classLogin(env, request, body) {
 
 async function teacherMe(env, request) {
   const t = await requireTeacher(env, request);
-  const { results } = await env.DB.prepare(`
+  const [{ results }, fb] = await Promise.all([env.DB.prepare(`
     SELECT c.id, c.name, c.code, c.opens_at, (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id) AS student_count,
       (SELECT COUNT(*) FROM letters l JOIN students s ON s.id = l.student_id WHERE s.class_id = c.id AND l.status IN ('submitted','approved')) AS submitted_count
-    FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`).bind(t.id).all();
-  const fb = await readFeedback(env, 'teacher', t.id);
+    FROM classes c WHERE c.teacher_id = ? ORDER BY c.created_at`).bind(t.id).all(), readFeedback(env, 'teacher', t.id)]);
   return json({ server_now: clock(), teacher: { username: t.username, display_name: t.display_name, school: t.school || '', region: t.region || '', region_name: REGION_NAME[t.region] || '', class_login: t.username.startsWith('c_') }, classes: results,
     submitted_total: results.reduce((a, c) => a + c.submitted_count, 0), feedback_done: !!fb, feedback: fb });
 }
@@ -752,7 +758,7 @@ async function deleteClass(env, request, classId, body) {
 async function classDetail(env, request, classId) {
   const t = await requireTeacher(env, request);
   const c = await teacherClass(env, t, classId);
-  await ensureFamilyPins(env, c.id);
+  if (c.pins_checked !== 1) await ensureFamilyPins(env, c.id);
   const { results } = await env.DB.prepare(`
     SELECT s.id, s.number, s.name, (s.pin_hash IS NOT NULL) AS has_pin, s.family_pin_enc,
       l.id AS letter_id, l.status, l.version, l.submitted_at, l.approved_at, l.updated_at, l.parent_opened_at,
