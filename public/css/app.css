@@ -2018,3 +2018,24 @@ body.zoom-open { overflow: hidden; }
 .ex-btn .ex-emoji { font-size: 30px; }
 .ex-btn b { font-family: var(--font-title); font-size: 18px; }
 .ex-btn small { font-size: 13px; opacity: .85; }
+
+/* ---------- 인쇄 카드 고침: 열린 창(팝업)이 카드 위에 같이 찍히거나 오른쪽이 잘리던 문제 ---------- */
+.print-card > * { min-width: 0; }
+.print-card .small { overflow-wrap: anywhere; word-break: break-all; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body.printing-cards > *:not(#print-root) { display: none !important; }
+  body.printing-cards #print-root { display: block !important; position: static !important; width: auto !important; }
+  body.printing-cards { background: #fff !important; min-height: 0 !important; overflow: visible !important; }
+  body.printing-cards #print-root .print-cards { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8mm !important; max-height: none !important; overflow: visible !important; }
+  body.printing-cards #print-root .print-card { grid-template-columns: 30mm minmax(0, 1fr); padding: 4mm; gap: 3mm; page-break-inside: avoid; break-inside: avoid; }
+  body.printing-cards #print-root .print-card:not(:has(.qr)) { grid-template-columns: minmax(0, 1fr); }
+  body.printing-cards #print-root .print-card .qr { width: 30mm; height: 30mm; }
+  body.printing-cards #print-root .print-card h3 { font-size: 15pt; }
+  body.printing-cards #print-root .fam-big { font-size: 20pt; }
+}
+/* 편지 검토: 이전/다음 학생 */
+.review-nav { display: flex; justify-content: space-between; gap: 10px; }
+.review-nav .mini-btn { min-height: 46px; font-size: 16px; padding: 8px 16px; background: #FFF6E6; }
+.review-nav .mini-btn:disabled { opacity: .45; }
+.review-nav.top { position: sticky; top: 8px; z-index: 5; background: rgba(255,248,236,.92); padding: 6px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }

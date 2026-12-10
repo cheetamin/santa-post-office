@@ -509,10 +509,23 @@ function printNodes(title, nodes) {
   if (!root) { root = h('div', { id: 'print-root' }); document.body.append(root); }
   root.replaceChildren(h('h1', { class: 'title-md', style: { marginBottom: '10px' } }, title), h('div', { class: 'print-cards' }, nodes));
   document.body.classList.add('printing-cards');
-  const done = () => { document.body.classList.remove('printing-cards'); removeEventListener('afterprint', done); };
+  // 인쇄 창이 닫힌 뒤에만 원래 화면으로 돌려요. (웨일·사파리처럼 인쇄 창이 늦게 뜨는 브라우저에서
+  // 1초 만에 되돌리면 빈 종이가 나오던 문제)
+  const mq = window.matchMedia ? window.matchMedia('print') : null;
+  const done = () => {
+    document.body.classList.remove('printing-cards');
+    removeEventListener('afterprint', done); removeEventListener('focus', later);
+    if (mq && mq.removeEventListener) mq.removeEventListener('change', onMq);
+  };
+  const onMq = (e) => { if (!e.matches) setTimeout(done, 300); };
+  const later = () => setTimeout(done, 1500);
   addEventListener('afterprint', done);
-  window.print();
-  setTimeout(done, 1000);
+  if (mq && mq.addEventListener) mq.addEventListener('change', onMq);
+  // QR 그림이 다 그려진 다음 인쇄 창을 엽니다.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    window.print();
+    setTimeout(() => addEventListener('focus', later, { once: true }), 500);
+  }));
 }
 
 function showPinCards(pins, cls) {
@@ -665,11 +678,35 @@ async function reviewView(rerender) {
   const waiting = d.students.filter((s) => s.status === 'submitted').length;
   const filterRow = h('div', { class: 'option-row', role: 'group', 'aria-label': '상태별 보기' }, filters.map(([id, label]) =>
     h('button', { type: 'button', class: 'mini-btn', 'aria-pressed': String(state.filter === id), style: state.filter === id ? { background: '#FFE7A3', borderColor: 'var(--gold-dark)' } : null, onclick: () => { state.filter = id; rerender(); } }, label)));
-  const listEl = h('div', { class: 'review-list', role: 'list' }, list.map((s) => h('div', { role: 'listitem' },
-    h('button', { type: 'button', 'aria-current': String(s.letter_id === state.reviewId), onclick: () => { state.reviewId = s.letter_id; rerender(); } },
+  // 다른 학생을 골라도 목록이 1번으로 돌아가지 않도록, 목록 스크롤 위치를 기억해 둡니다.
+  let listEl;
+  const pick = (id) => {
+    state.reviewScroll = listEl ? listEl.scrollTop : 0;
+    state.reviewJump = true;
+    state.reviewId = id; rerender();
+  };
+  listEl = h('div', { class: 'review-list', role: 'list' }, list.map((s) => h('div', { role: 'listitem' },
+    h('button', { type: 'button', 'aria-current': String(s.letter_id === state.reviewId), 'data-id': s.letter_id, onclick: () => pick(s.letter_id) },
       h('span', null, `${s.number}. ${s.name}`), statusChip(s.status, { hasContent: s.chars > 0 })))));
+  const idx = list.findIndex((s) => s.letter_id === state.reviewId);
+  const nav = { prev: idx > 0 ? list[idx - 1] : null, next: idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null, pick };
 
-  const detail = state.reviewId ? await letterReview(state.reviewId, rerender) : h('p', { class: 'notice' }, '검토할 편지가 없어요.');
+  const detail = state.reviewId ? await letterReview(state.reviewId, rerender, nav) : h('p', { class: 'notice' }, '검토할 편지가 없어요.');
+  requestAnimationFrame(() => {
+    if (!listEl.isConnected) return;
+    listEl.scrollTop = state.reviewScroll || 0;
+    const cur = listEl.querySelector('[aria-current="true"]');
+    if (cur) { // 고른 학생이 목록 안에서 보이게 (페이지 전체는 움직이지 않음)
+      const top = cur.offsetTop - listEl.offsetTop; const bottom = top + cur.offsetHeight;
+      if (top < listEl.scrollTop) listEl.scrollTop = top - 6;
+      else if (bottom > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = bottom - listEl.clientHeight + 6;
+    }
+    if (state.reviewJump) { // 편지를 읽다 다음 학생으로 넘어가면 그 학생 편지 맨 위부터 보이게
+      state.reviewJump = false;
+      const card = document.querySelector('.review-detail');
+      if (card) { const y = card.getBoundingClientRect().top; if (y < 0 || y > innerHeight * 0.6) card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    }
+  });
   return h('div', { style: { display: 'grid', gap: '14px' } },
     h('div', { class: 'card', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' } },
       h('h1', { class: 'section-title' }, img('/assets/icons/letter.png', '', { 'aria-hidden': 'true' }), '편지 검토'),
@@ -681,19 +718,33 @@ async function reviewView(rerender) {
     h('div', { class: 'review-layout' }, h('div', { class: 'card', style: { display: 'grid', gap: '10px' } }, filterRow, listEl), detail));
 }
 
-async function letterReview(letterId, rerender) {
+function reviewNav(nav, where) {
+  if (!nav) return null;
+  const b = (st, label, cls) => h('button', { type: 'button', class: `mini-btn ${cls}`, disabled: !st, onclick: () => st && nav.pick(st.letter_id), 'aria-label': st ? `${label}: ${st.number}번 ${st.name}` : label },
+    cls === 'prev' ? `◀ ${st ? `${st.number}번 ${st.name}` : '처음이에요'}` : `${st ? `${st.number}번 ${st.name}` : '마지막이에요'} ▶`);
+  return h('div', { class: `review-nav ${where}` }, b(nav.prev, '이전 학생', 'prev'), b(nav.next, '다음 학생', 'next'));
+}
+
+async function letterReview(letterId, rerender, nav) {
   let r;
   try { r = await api('GET', `/api/teacher/letters/${letterId}`); } catch (e) { return h('p', { class: 'error-box' }, errMsg(e)); }
   const l = r.letter;
   const fb = h('textarea', { class: 'textarea', id: 'fb', rows: '3', maxlength: '1000', placeholder: '학생에게 보여 줄 칭찬이나, 고쳐 줬으면 하는 부분을 적어 주세요. 예) 셋째 줄 "감사합니다"의 맞춤법을 확인해 보세요.' });
   fb.value = l.teacher_feedback || '';
   const act = async (action) => {
-    try { await api('POST', `/api/teacher/letters/${l.id}/review`, { action, feedback: fb.value }); toast({ approve: '확인 완료로 표시했어요.', request_revision: '학생에게 수정을 요청했어요. 학생이 고쳐서 다시 보내면 배달돼요.', comment: '의견을 저장했어요.' }[action]); rerender(); }
+    try {
+      await api('POST', `/api/teacher/letters/${l.id}/review`, { action, feedback: fb.value });
+      toast({ approve: '확인 완료로 표시했어요.', request_revision: '학생에게 수정을 요청했어요. 학생이 고쳐서 다시 보내면 배달돼요.', comment: '의견을 저장했어요.' }[action]);
+      // 확인 완료를 누르면 다음 학생 편지로 넘어가요.
+      if (action === 'approve' && nav && nav.next) nav.pick(nav.next.letter_id);
+      else { state.reviewScroll = document.querySelector('.review-list')?.scrollTop || 0; rerender(); }
+    }
     catch (e) { toast(errMsg(e), { error: true }); }
   };
   const memos = REFLECTION_QUESTIONS.filter((q) => (l.reflection[q.key] || '').trim());
   const editBtn = h('button', { type: 'button', class: 'mini-btn green', onclick: () => teacherEdit(r, rerender) }, '✎ 오타 직접 고치기 (이력 남김)');
-  return h('div', { style: { display: 'grid', gap: '14px' } },
+  return h('div', { class: 'review-detail', style: { display: 'grid', gap: '14px', scrollMarginTop: '12px' } },
+    reviewNav(nav, 'top'),
     h('div', { class: 'card', style: { display: 'grid', gap: '10px' } },
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
         h('h2', { class: 'section-title' }, `${r.student.number}번 ${r.student.name}`), statusChip(l.status, { hasContent: true })),
@@ -706,9 +757,10 @@ async function letterReview(letterId, rerender) {
           if (!fb.value.trim()) { toast('어떤 부분을 고치면 좋을지 위 칸에 적어 주세요.', { error: true }); fb.focus(); return; }
           if (await confirmDialog({ title: '학생에게 수정 요청', message: '학생 화면에 선생님 의견이 보이고, 편지가 다시 고칠 수 있는 상태가 돼요.\n학생이 고쳐서 다시 보내야 배달돼요.', okLabel: '수정 요청 보내기' })) act('request_revision');
         } }, '학생에게 수정 요청'),
-        h('button', { type: 'button', class: 'mini-btn green', disabled: l.status !== 'submitted', onclick: () => act('approve') }, '확인 완료 표시'),
+        h('button', { type: 'button', class: 'mini-btn green', disabled: l.status !== 'submitted', onclick: () => act('approve') }, '확인 완료 표시' + (nav && nav.next ? ' → 다음 학생' : '')),
         h('button', { type: 'button', class: 'mini-btn', onclick: () => act('comment') }, '의견만 저장'))),
     renderLetter(l, { placeholders: true, ariaLabel: `${r.student.name} 학생의 편지` }),
+    reviewNav(nav, 'bottom'),
     memos.length ? h('details', { class: 'card memo-drawer' }, h('summary', null, `마음 떠올리기 메모 (${memos.length}개)`),
       h('div', { class: 'memo-list' }, memos.map((q) => h('div', null, h('b', null, q.title), l.reflection[q.key])))) : null,
     r.edits.length ? h('details', { class: 'card memo-drawer' }, h('summary', null, `선생님 수정 이력 (${r.edits.length}건)`),
