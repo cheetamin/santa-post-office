@@ -209,7 +209,7 @@ export function renderEnvelope(style, { sealed = true, open = false } = {}) {
  * 서버 버전이 다르면 덮어쓰지 않고 conflict 상태로 멈춥니다.
  */
 export class AutoSaver {
-  constructor({ version, statusEl, onConflict, onLocked, delay = 900 }) {
+  constructor({ version, statusEl, onConflict, onLocked, delay = 2500 }) {
     this.version = version;
     this.statusEl = statusEl;
     this.onConflict = onConflict;

@@ -403,7 +403,7 @@ export async function decorate() {
   const l = me.letter;
   const canEdit = editable(l);
   const saveEl = h('span', { class: 'save-status', role: 'status', 'aria-live': 'polite' });
-  const saver = canEdit ? new AutoSaver({ version: l.version, statusEl: saveEl, onConflict: conflictHandler, delay: 600 }) : null;
+  const saver = canEdit ? new AutoSaver({ version: l.version, statusEl: saveEl, onConflict: conflictHandler, delay: 2000 }) : null;
   if (!canEdit) { saveEl.dataset.state = 'saved'; saveEl.textContent = '보낸 편지 (읽기 전용)'; }
   let style = normalizeStyle(l.style);
   let selected = -1;
@@ -826,7 +826,7 @@ export async function mailbox() {
   const poll = setInterval(async () => {
     if (document.hidden) return;
     try { const m2 = await loadMe(); if (sig(m2) !== mySig) go('/student/mailbox', { replace: true }); } catch { /* 다음에 다시 */ }
-  }, 45000);
+  }, 90000);
 
   // ---- 배달 현황
   const stepNodes = [];
