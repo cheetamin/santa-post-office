@@ -69,6 +69,17 @@ function codeEntry(errorText) {
       h('div', { class: 'field' }, h('label', { for: 'fam-num' }, '학생 번호'), fNum),
       h('div', { class: 'field' }, h('label', { for: 'fam-pin' }, '가족 비밀번호'), fPin)),
     err, submit);
+  // 가족 안내 카드의 QR로 들어오면 (?c=학급코드&n=번호) 두 칸을 미리 채워요. 비밀번호만 넣으면 돼요.
+  const qs = window.SANTA_DEMO ? (location.hash.split('?')[1] || '') : location.search.slice(1);
+  const qp = new URLSearchParams(qs);
+  const preCode = String(qp.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  const preNum = String(qp.get('n') || '').replace(/\D/g, '').slice(0, 2);
+  if (preCode) fCode.value = preCode;
+  if (preNum) fNum.value = preNum;
+  if (preCode && preNum) {
+    form.insertBefore(h('p', { class: 'notice', role: 'status' }, '✅ QR로 들어오셨어요! 학급 코드와 학생 번호가 채워져 있어요. 안내장의 ', h('strong', null, '가족 비밀번호 4자리'), '만 넣어 주세요.'), form.children[1]);
+    setTimeout(() => fPin.focus(), 300);
+  }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     err.hidden = true;

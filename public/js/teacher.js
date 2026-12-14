@@ -609,13 +609,22 @@ function showJoinQr(cls) {
 function siteHome() { return window.SANTA_DEMO ? location.href.split('#')[0] + '#/parent' : `${location.origin}/parent`; }
 
 /** 가족 안내 카드: 학급 코드 + 학생 번호 + 가족 비밀번호 (QR이 있으면 함께) */
+/** 가족 안내 카드 QR: 학급 코드·번호만 미리 채워 주는 주소 (비밀번호는 보호자가 직접 입력) */
+export function parentEntryUrl(code, number) {
+  const q = `c=${encodeURIComponent(code)}&n=${encodeURIComponent(number)}`;
+  if (window.SANTA_DEMO) return `${location.href.split('#')[0].split('?')[0]}#/parent?${q}`;
+  return `${location.origin}/parent?${q}`;
+}
+
 function familyCard(cls, s, token) {
   return h('div', { class: 'print-card fam-card' },
-    token ? qrSvg(parentUrl(token)) : null,
+    qrSvg(token ? parentUrl(token) : parentEntryUrl(cls.code, s.number)),
     h('div', { style: { display: 'grid', gap: '4px' } },
       h('h3', null, '크리스마스 선물함 초대장'),
       h('p', null, `${cls.name} ${s.number}번 보호자님께`),
-      h('p', { class: 'small' }, `${siteHome()} 에 들어와 아래 세 가지를 넣어 주세요.${token ? ' (QR을 비추면 바로 열려요)' : ''}`),
+      h('p', { class: 'small' }, token
+        ? `휴대폰 카메라로 QR을 비추면 바로 열려요. (또는 ${siteHome()} 에서 아래 세 가지 입력)`
+        : `휴대폰 카메라로 QR을 비추고 가족 비밀번호만 넣어 주세요. (또는 ${siteHome()} 에서 아래 세 가지 입력)`),
       h('div', { class: 'fam-grid' },
         h('span', null, '학급 코드'), h('b', null, cls.code),
         h('span', null, '학생 번호'), h('b', null, `${s.number}번`),
