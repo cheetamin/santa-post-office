@@ -1,6 +1,6 @@
 // 전체 관리자 화면 (/admin) — 서비스 운영자만 (ADMIN_PASSWORD)
 // 학교·학급 정보와 학생·학부모·교사 만족도 조사 결과를 한눈에 봅니다. 학생 이름·편지 본문은 보여 주지 않아요.
-import { h, img, toast, errMsg, formatKST } from './ui.js';
+import { h, img, toast, errMsg, formatKST, confirmDialog } from './ui.js';
 import { api } from './api.js';
 import { go, link } from './router.js';
 import { sceneInterior } from './layout.js';
@@ -59,6 +59,24 @@ function summaryView(d) {
       }))));
 }
 
+// 선생님이 비밀번호를 잊었을 때: 임시 비밀번호를 만들어 한 번만 보여 줍니다.
+async function resetTeacherPw(c) {
+  const ok = await confirmDialog({ title: '임시 비밀번호 발급',
+    message: `${c.school || '(학교 미입력)'} · ${c.name} (학급 코드 ${c.code})\n\n이 선생님의 비밀번호를 새 임시 비밀번호로 바꿀까요?\n예전 비밀번호는 더 이상 쓸 수 없고, 열려 있던 관리실도 로그아웃돼요.\n(학급·학생·편지 기록은 그대로예요)`,
+    okLabel: '임시 비밀번호 만들기' });
+  if (!ok) return;
+  let r;
+  try { r = await api('POST', `/api/admin/teachers/${c.teacher_id}/reset-password`); } catch (e) { toast(errMsg(e), { error: true }); return; }
+  const msg = `안녕하세요, 치타민입니다! 산타 우체국 관리실 임시 비밀번호를 보내 드려요.\n\n· 학급 코드: ${c.code}\n· 임시 비밀번호: ${r.temp_password}\n\n[선생님 관리실 → 내 학급 관리]에서 위 두 가지로 들어오신 뒤, [설정·백업 → 비밀번호 바꾸기]에서 원하시는 비밀번호로 바꿔 주세요. 🎄`;
+  const box = h('textarea', { class: 'textarea', rows: '8', readonly: true, style: { fontSize: '15px' } }); box.value = msg;
+  confirmDialog({ title: '임시 비밀번호를 만들었어요', okLabel: '닫기', cancelLabel: '',
+    body: h('div', { style: { display: 'grid', gap: '10px' } },
+      h('p', null, '임시 비밀번호: ', h('strong', { style: { fontSize: '26px', letterSpacing: '.08em', fontFamily: 'ui-monospace, Consolas, monospace' } }, r.temp_password)),
+      h('p', { class: 'notice' }, '이 창을 닫으면 다시 볼 수 없어요. 아래 안내 문구를 복사해서 선생님께 쪽지·DM으로 보내 주세요.'),
+      box,
+      h('button', { type: 'button', class: 'mini-btn green', onclick: () => navigator.clipboard.writeText(msg).then(() => toast('안내 문구를 복사했어요.'), () => { box.select(); toast('복사하지 못했어요. 직접 선택해서 복사해 주세요.', { error: true }); }) }, '안내 문구 복사')) });
+}
+
 function classesView(d) {
   const rows = d.classes;
   const exportBtn = h('button', { type: 'button', class: 'mini-btn green', onclick: () => csvDownload(`산타우체국_학교학급_${new Date().toISOString().slice(0, 10)}.csv`, [
@@ -68,15 +86,16 @@ function classesView(d) {
   return h('div', { style: { display: 'grid', gap: '16px' } },
     h('section', { class: 'card' },
       h('div', { class: 'adm-head' }, h('h2', { class: 'section-title' }, `학교·학급 정보 (${rows.length}개 학급)`), exportBtn),
-      h('p', { class: 'help', style: { margin: '6px 0 10px' } }, '학생 이름과 편지 내용은 이 화면에 나오지 않아요. 학교 이름은 선생님이 가입·설정에서 입력한 값이에요.'),
+      h('p', { class: 'help', style: { margin: '6px 0 10px' } }, '학생 이름과 편지 내용은 이 화면에 나오지 않아요. 학교 이름은 선생님이 가입·설정에서 입력한 값이에요. 선생님이 비밀번호를 잊으셨다면 학급 코드로 찾아 [임시 비밀번호]를 눌러 주세요.'),
       rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
         h('caption', { class: 'sr-only' }, '학교·학급 정보'),
-        h('thead', null, h('tr', null, ['지역', '학교', '선생님', '학급', '코드', '학생', '제출', '수정 요청', '열람', '답장', '학생 설문', '학부모 설문', '만든 날'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('thead', null, h('tr', null, ['지역', '학교', '선생님', '학급', '코드', '학생', '제출', '수정 요청', '열람', '답장', '학생 설문', '학부모 설문', '만든 날', '비밀번호'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', null, rows.map((c) => h('tr', null,
           h('td', null, c.region_name || '-'), h('td', null, c.school || h('span', { class: 'help' }, '(미입력)')), h('td', null, c.teacher_username.startsWith('c_') ? '학급 코드 로그인' : `${c.teacher_name} (${c.teacher_username})`), h('td', null, c.name), h('td', null, h('code', null, c.code)),
           h('td', { class: 'num' }, c.students), h('td', { class: 'num' }, `${c.submitted} (${pct(c.submitted, c.students)})`), h('td', { class: 'num' }, c.revision),
           h('td', { class: 'num' }, c.opened), h('td', { class: 'num' }, c.replies), h('td', { class: 'num' }, c.fb_student), h('td', { class: 'num' }, c.fb_parent),
-          h('td', null, formatKST(c.created_at, { withTime: false })))))))
+          h('td', null, formatKST(c.created_at, { withTime: false })),
+          h('td', null, h('button', { type: 'button', class: 'mini-btn', onclick: () => resetTeacherPw(c), 'aria-label': `${c.name}(${c.code}) 선생님 임시 비밀번호 발급` }, '임시 비밀번호')))))))
         : h('p', { class: 'notice' }, '아직 만들어진 학급이 없어요.')),
     h('section', { class: 'card' },
       h('h2', { class: 'section-title' }, `선생님 (${d.teachers.length}명)`),

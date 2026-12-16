@@ -1028,7 +1028,7 @@ async function adminLogout() {
 async function adminOverview(env, request) {
   await requireAdmin(env, request);
   const { results: classes } = await env.DB.prepare(`
-    SELECT c.id, c.name, c.code, c.opens_at, c.created_at, t.school, t.region, t.display_name AS teacher_name, t.username AS teacher_username, t.created_at AS teacher_created_at,
+    SELECT c.id, c.name, c.code, c.opens_at, c.created_at, t.id AS teacher_id, t.school, t.region, t.display_name AS teacher_name, t.username AS teacher_username, t.created_at AS teacher_created_at,
       (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id) AS students,
       (SELECT COUNT(*) FROM letters l JOIN students s ON s.id = l.student_id WHERE s.class_id = c.id AND (length(l.recipient) + length(l.body)) > 0) AS started,
       (SELECT COUNT(*) FROM letters l JOIN students s ON s.id = l.student_id WHERE s.class_id = c.id AND l.status IN ('submitted','approved')) AS submitted,
@@ -1212,6 +1212,53 @@ async function parentBgmFile(env, request) {
   return streamBgm(env, request, p.class_id);
 }
 
+// ---------------------------------------------------------------- 비밀번호 잊었을 때 (전체 관리자) / 비밀번호 바꾸기 (선생님)
+const TEMP_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function tempPassword() {
+  const b = randomBytes(8); let out = '';
+  for (let i = 0; i < 8; i++) out += TEMP_ALPHA[b[i] % TEMP_ALPHA.length];
+  return `${out.slice(0, 4)}-${out.slice(4)}`;
+}
+async function setTeacherPassword(env, teacherId, password) {
+  const salt = toHex(randomBytes(16));
+  const hash = await pbkdf2(`${pepper(env)}:${password}`, salt, PBKDF2_ITER);
+  await env.DB.prepare('UPDATE teachers SET pw_hash = ?, pw_salt = ? WHERE id = ?').bind(hash, salt, teacherId).run();
+}
+async function adminResetTeacherPassword(env, request, teacherId) {
+  await requireAdmin(env, request);
+  const t = await env.DB.prepare('SELECT id FROM teachers WHERE id = ?').bind(teacherId).first();
+  if (!t) throw new HttpError(404, 'not_found', '선생님 계정을 찾지 못했어요.');
+  const temp = tempPassword();
+  await setTeacherPassword(env, t.id, temp);
+  const { results: cls } = await env.DB.prepare('SELECT id FROM classes WHERE teacher_id = ?').bind(t.id).all();
+  await env.DB.batch([
+    // 예전 비밀번호로 열려 있던 관리실은 모두 로그아웃, 잠금도 풀어 줍니다.
+    env.DB.prepare(`DELETE FROM sessions WHERE role = 'teacher' AND subject_id = ?`).bind(t.id),
+    ...cls.map((c) => env.DB.prepare('DELETE FROM rate_limits WHERE key = ?').bind(`tclogin:${c.id}`)),
+  ]);
+  await audit(env, { role: 'admin', event: 'teacher_password_reset', targetId: t.id });
+  return json({ ok: true, temp_password: temp });
+}
+async function changeTeacherPassword(env, request, body) {
+  const t = await requireTeacher(env, request);
+  const current = str(body.current, 200, { required: true, label: '지금 비밀번호' });
+  const next = str(body.password, 200, { required: true, label: '새 비밀번호' });
+  if (next.length < 4) throw new HttpError(400, 'weak_password', '새 비밀번호는 4자리 이상으로 정해 주세요.');
+  if (body.password2 !== undefined && body.password2 !== next) throw new HttpError(400, 'password_mismatch', '새 비밀번호가 서로 달라요. 다시 확인해 주세요.');
+  const key = `tpw:${t.id}`;
+  await assertNotLocked(env, key);
+  const row = await env.DB.prepare('SELECT pw_hash, pw_salt FROM teachers WHERE id = ?').bind(t.id).first();
+  const hash = await pbkdf2(`${pepper(env)}:${current}`, row.pw_salt, PBKDF2_ITER);
+  if (!timingSafeEqualHex(hash, row.pw_hash)) {
+    await recordFailure(env, key, 5, 15 * 60e3, 15 * 60e3);
+    throw new HttpError(401, 'bad_password', '지금 비밀번호가 맞지 않아요.');
+  }
+  await clearFailures(env, key);
+  await setTeacherPassword(env, t.id, next);
+  await audit(env, { role: 'teacher', actorId: t.id, event: 'teacher_password_changed', targetId: t.id });
+  return json({ ok: true });
+}
+
 // ---------------------------------------------------------------- 라우터
 const routes = [];
 function route(method, pattern, handler, { csrf = method !== 'GET', raw = false } = {}) {
@@ -1253,6 +1300,8 @@ route('POST', '/api/parent/feedback', (env, req, p, body) => parentFeedback(env,
 route('POST', '/api/admin/login', (env, req, p, body) => adminLogin(env, req, body));
 route('POST', '/api/admin/logout', (env, req) => adminLogout(env, req));
 route('GET', '/api/admin/overview', (env, req) => adminOverview(env, req));
+route('POST', '/api/admin/teachers/:id/reset-password', (env, req, p) => adminResetTeacherPassword(env, req, p.id));
+route('POST', '/api/teacher/password', (env, req, p, body) => changeTeacherPassword(env, req, body));
 route('POST', '/api/teacher/classes', (env, req, p, body) => createClass(env, req, body));
 route('GET', '/api/teacher/classes/:id', (env, req, p) => classDetail(env, req, p.id));
 route('PATCH', '/api/teacher/classes/:id', (env, req, p, body) => updateClass(env, req, p.id, body));

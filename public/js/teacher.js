@@ -84,7 +84,9 @@ function loginView() {
   const loginForm = h('form', { class: 'tl-form', role: 'tabpanel', 'aria-labelledby': 'tl-tab-login' },
     h('div', { class: 'field' }, h('label', { for: 'tl-code' }, '학급 코드'), lCode),
     h('div', { class: 'field' }, h('label', { for: 'tl-pass' }, '선생님 비밀번호'), lPass),
-    lErr, btn('관리실 들어가기', { size: 'btn-lg', width: 'btn-block', icon: '/assets/icons/key.png', type: 'submit' }));
+    lErr, btn('관리실 들어가기', { size: 'btn-lg', width: 'btn-block', icon: '/assets/icons/key.png', type: 'submit' }),
+    h('details', { class: 'forgot-pw' }, h('summary', null, '선생님 비밀번호를 잊으셨나요?'),
+      h('p', { class: 'help' }, '제작자(치타민)에게 인디스쿨 쪽지나 인스타그램 DM으로 ', h('strong', null, '학급 코드와 학교 이름'), '을 알려 주시면 임시 비밀번호를 보내 드려요. 학급과 학생 편지 기록은 그대로 남아 있어요. 받은 임시 비밀번호로 들어온 뒤 [설정·백업 → 비밀번호 바꾸기]에서 바꿔 주세요.')));
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault(); lErr.hidden = true;
     try { const r = await api('POST', '/api/teacher/class-login', { code: lCode.value, password: lPass.value }); lPass.value = ''; state.classId = r.class_id; go('/teacher', { replace: true }); }
@@ -885,6 +887,34 @@ async function progressView() {
 }
 
 // ------------------------------------------------------------ 설정·백업
+function passwordCard() {
+  const cur = h('input', { class: 'input', id: 'pw-cur', type: 'password', autocomplete: 'current-password' });
+  const n1 = h('input', { class: 'input', id: 'pw-new', type: 'password', autocomplete: 'new-password' });
+  const n2 = h('input', { class: 'input', id: 'pw-new2', type: 'password', autocomplete: 'new-password' });
+  const err = h('div', { class: 'error-box', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'mini-btn green' }, '비밀번호 바꾸기');
+  const form = h('form', { class: 'card', 'aria-labelledby': 'pw-t' },
+    h('h2', { id: 'pw-t', class: 'section-title' }, h('span', { 'aria-hidden': 'true', style: { fontSize: '24px' } }, '🔑'), '선생님 비밀번호 바꾸기'),
+    h('p', { class: 'help', style: { margin: '4px 0 8px' } }, '임시 비밀번호를 받으셨다면 여기서 원하시는 비밀번호로 바꿔 주세요. 한 선생님 계정의 모든 학급에 함께 적용돼요.'),
+    h('div', { class: 'form-row' },
+      h('div', { class: 'field' }, h('label', { for: 'pw-cur' }, '지금 비밀번호 (임시 비밀번호)'), cur),
+      h('div', { class: 'field' }, h('label', { for: 'pw-new' }, '새 비밀번호 ', h('small', null, '(4자리 이상)')), n1),
+      h('div', { class: 'field' }, h('label', { for: 'pw-new2' }, '새 비밀번호 한 번 더'), n2)),
+    err, save);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); err.hidden = true;
+    const fail = (m) => { err.textContent = m; err.hidden = false; };
+    if (!cur.value) return fail('지금 비밀번호를 넣어 주세요.');
+    if (n1.value.length < 4) return fail('새 비밀번호는 4자리 이상으로 정해 주세요.');
+    if (n1.value !== n2.value) return fail('새 비밀번호가 서로 달라요. 다시 확인해 주세요.');
+    save.disabled = true;
+    try { await api('POST', '/api/teacher/password', { current: cur.value, password: n1.value, password2: n2.value }); cur.value = n1.value = n2.value = ''; toast('비밀번호를 바꿨어요. 다음부터 새 비밀번호로 들어와 주세요.'); }
+    catch (e2) { fail(errMsg(e2)); }
+    finally { save.disabled = false; }
+  });
+  return form;
+}
+
 async function settingsView(rerender) {
   const d = state.detail;
   const confirmCode = h('input', { class: 'input', id: 'del-code', maxlength: '12', autocapitalize: 'characters', placeholder: d.class.code });
@@ -900,6 +930,7 @@ async function settingsView(rerender) {
           try { const sc = pSchool.get(); await api('PATCH', '/api/teacher/me', { display_name: pName.value, ...(sc ? { school: sc } : {}) }); state.me = await api('GET', '/api/teacher/me'); toast('선생님 정보를 저장했어요.'); rerender(); }
           catch (e) { toast(errMsg(e), { error: true }); }
         } }, '저장'))),
+    passwordCard(),
     h('section', { class: 'card' },
       h('h2', { class: 'section-title' }, img('/assets/icons/settings.png', '', { 'aria-hidden': 'true' }), '데이터 백업'),
       h('p', { style: { margin: '8px 0' } }, '학급 명단, 편지, 마음 메모, 선생님 수정 이력, 소감을 JSON 파일로 내려받아요. PIN·보호자 링크·답장 본문은 보안을 위해 포함되지 않아요.'),

@@ -2039,3 +2039,6 @@ body.zoom-open { overflow: hidden; }
 .review-nav .mini-btn { min-height: 46px; font-size: 16px; padding: 8px 16px; background: #FFF6E6; }
 .review-nav .mini-btn:disabled { opacity: .45; }
 .review-nav.top { position: sticky; top: 8px; z-index: 5; background: rgba(255,248,236,.92); padding: 6px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.forgot-pw { margin-top: 10px; }
+.forgot-pw summary { cursor: pointer; color: var(--wood, #783D24); font-size: 15px; text-decoration: underline; }
+.forgot-pw p { margin-top: 6px; }
