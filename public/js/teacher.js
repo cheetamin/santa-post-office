@@ -631,7 +631,7 @@ function familyCard(cls, s, token) {
         h('span', null, '학급 코드'), h('b', null, cls.code),
         h('span', null, '학생 번호'), h('b', null, `${s.number}번`),
         h('span', null, '가족 비밀번호'), h('b', { class: 'fam-big' }, s.family_pin || '----')),
-      h('p', { class: 'small' }, `편지는 ${formatKST(cls.opens_at)}에 열 수 있어요. 가족만 사용해 주세요.`)));
+      h('p', { class: 'small' }, `편지는 ${formatKST(cls.opens_at)}부터 열 수 있어요. 0시에는 접속이 몰릴 수 있으니, 25일 오전 9시 이후에 천천히 여셔도 편지는 계속 기다리고 있어요. 가족만 사용해 주세요.`)));
 }
 
 function printFamilyCards(cls, students) {

@@ -1350,6 +1350,10 @@ export async function handleApi(request, env) {
     }
     // 로그에는 편지 본문·토큰이 남지 않도록 경로와 오류 종류만 기록합니다.
     console.error('api_error', request.method, url.pathname, e && e.name, e && String(e.message).slice(0, 200));
+    // 데이터베이스가 붐빌 때(한꺼번에 몰릴 때)는 '잠시 후 다시'라고 알려 줍니다.
+    if (/overload|too many|rate limit|exceeded|timed? ?out|network connection lost|unavailable/i.test(String(e && e.message))) {
+      return json({ error: 'busy', message: '지금 접속이 많아 편지함이 붐벼요. 잠시 후 다시 시도해 주세요. 계속 안 되면 오전 9시 이후에 다시 열어 주세요. (편지는 25일 아침 이후에도 계속 열 수 있어요)' }, 503, { 'Retry-After': '5' });
+    }
     return json({ error: 'server_error', message: '서버에 잠시 문제가 생겼어요. 잠시 후 다시 시도해 주세요.' }, 500);
   }
 }

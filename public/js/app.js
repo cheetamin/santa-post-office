@@ -226,7 +226,7 @@ async function mount(handler, path) {
     lastPath = path; openCurtain();
     app.replaceChildren(sceneNight(h('main', { id: 'main', class: 'page page-narrow', style: { paddingTop: '120px' } },
       h('div', { class: 'wood-frame' }, h('div', { class: 'inner', style: { textAlign: 'center', display: 'grid', gap: '14px', justifyItems: 'center' } },
-        h('h1', { class: 'title-md' }, '잠시 문제가 생겼어요'), h('p', { role: 'alert' }, errMsg(e)),
+        h('h1', { class: 'title-md' }, e && e.code === 'busy' ? '지금 접속이 많아요 🎅' : '잠시 문제가 생겼어요'), h('p', { role: 'alert' }, errMsg(e)),
         btn('다시 시도', { onclick: () => render() }))))));
   }
 }

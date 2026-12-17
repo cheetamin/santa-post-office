@@ -21,7 +21,11 @@ function noteServerTime(res, sentAt) {
   offset = Number(h) + rtt / 2 - Date.now();
 }
 
-export async function api(method, path, body, { retries = 0 } = {}) {
+// 접속이 몰리거나(503), 하루 이용 한도에 걸렸을 때(429) 보여 줄 안내
+export const BUSY_MESSAGE = '지금 접속이 많아 편지함이 붐벼요. 잠시 후 다시 시도해 주세요. 계속 안 되면 오전 9시 이후에 다시 열어 주세요. (편지는 25일 아침 이후에도 계속 열 수 있어요)';
+const busyStatus = (st) => st === 429 || st === 502 || st === 503 || st === 504 || st === 520 || st === 522 || st === 524;
+
+export async function api(method, path, body, { retries = method === 'GET' ? 2 : 0 } = {}) {
   const opts = { method, headers: { 'X-Santa': '1' }, credentials: 'same-origin', cache: 'no-store' };
   if (body !== undefined) {
     opts.headers['Content-Type'] = 'application/json';
@@ -41,7 +45,9 @@ export async function api(method, path, body, { retries = 0 } = {}) {
     let data = null;
     try { data = await res.json(); } catch { data = null; }
     if (res.ok) return data;
-    if (res.status >= 500 && attempt < retries) { attempt++; await sleep(600 * 2 ** attempt); continue; }
+    // 붐빌 때는 조금씩 기다렸다가 다시 시도 (사람마다 기다리는 시간을 조금씩 달리해서 몰림을 나눔)
+    if ((res.status >= 500 || res.status === 429) && attempt < retries) { attempt++; await sleep(800 * 2 ** attempt + Math.random() * 1500); continue; }
+    if (busyStatus(res.status) && (!data || data.error === 'busy' || !data.message)) throw new ApiError(res.status, { error: 'busy', message: BUSY_MESSAGE });
     throw new ApiError(res.status, data || { error: 'http_' + res.status, message: '요청을 처리하지 못했어요.' });
   }
 }

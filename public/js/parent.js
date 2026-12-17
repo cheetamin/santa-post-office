@@ -191,12 +191,15 @@ function giftStage(initial) {
       msg.replaceChildren('지금은 아직 편지를 열 수 없어요.', h('br'), '크리스마스가 되면, 우리 아이가 보낸 편지를 열어 보실 수 있습니다.');
       label.textContent = '편지 열기까지 남은 시간';
       countBox.replaceChildren(h('p', { class: 'st-red', style: { fontSize: fz(30), fontFamily: 'var(--font-title)' } }, formatKST(st.opens_at)),
-        countdown(st.opens_at, { onZero: () => recheck() }));
+        countdown(st.opens_at, { onZero: () => recheck(true) }),
+        h('p', { class: 'st-sub busy-note', style: { fontSize: fz(18) } }, '💡 0시에는 접속이 몰릴 수 있어요. 편지는 25일 오전 9시 이후에도 계속 열 수 있어요.'));
       action.replaceChildren(button('아직 열 수 없는 편지예요!', 'locked', null, true));
     }
   }
-  async function recheck() {
-    action.replaceChildren(button('서버에서 확인하는 중…', 'busy', null, true));
+  async function recheck(atZero = false) {
+    action.replaceChildren(button(atZero ? '🎅 산타가 선물함을 여는 중이에요…' : '서버에서 확인하는 중…', 'busy', null, true));
+    // 0시 정각에 모든 가정이 한꺼번에 확인하지 않도록 0~15초 사이로 나눠요.
+    if (atZero) await sleep(Math.random() * 15000);
     for (let i = 0; i < 4; i++) {
       try {
         st = await fetchStatus();
@@ -443,7 +446,8 @@ export async function gift() {
     countBox.replaceChildren(
       h('span', { class: 'label-pill' }, img('/assets/icons/calendar.png', '', { width: 26, 'aria-hidden': 'true' }), '편지 열기까지 남은 시간'),
       h('p', { class: 'when' }, formatKST(st.opens_at)),
-      countdown(st.opens_at, { onZero: () => recheck() }));
+      countdown(st.opens_at, { onZero: () => recheck(true) }),
+      h('p', { class: 'help busy-note' }, '💡 0시에는 접속이 몰릴 수 있어요. 편지는 25일 오전 9시 이후에도 계속 열 수 있어요.'));
     actionBox.replaceChildren(lockedBtn());
   }
   function showNotReady() {
@@ -458,8 +462,10 @@ export async function gift() {
     actionBox.replaceChildren(openBtn);
     if (st.has_reply) actionBox.append(h('p', { class: 'help' }, '답장을 이미 보내셨어요.'));
   }
-  async function recheck() {
-    actionBox.replaceChildren(btn('서버에서 확인하는 중…', { size: 'btn-lg', width: 'btn-w-main', disabled: true }));
+  async function recheck(atZero = false) {
+    actionBox.replaceChildren(btn(atZero ? '🎅 산타가 선물함을 여는 중이에요…' : '서버에서 확인하는 중…', { size: 'btn-lg', width: 'btn-w-main', disabled: true }));
+    // 0시 정각에 모든 가정이 한꺼번에 확인하지 않도록 0~15초 사이로 나눠요.
+    if (atZero) await sleep(Math.random() * 15000);
     // 기기 시각이 아니라 서버가 공개 여부를 판단합니다.
     for (let i = 0; i < 4; i++) {
       try {
