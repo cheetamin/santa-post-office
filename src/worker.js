@@ -191,7 +191,7 @@ async function classLookup(env, request, url) {
   await assertNotLocked(env, ipKey);
   const c = code ? await env.DB.prepare('SELECT id, name FROM classes WHERE code = ?').bind(code).first() : null;
   if (!c) {
-    await recordFailure(env, ipKey, 20, 10 * 60e3, 10 * 60e3);
+    await recordFailure(env, ipKey, 150, 10 * 60e3, 3 * 60e3); // 한 학교가 같은 인터넷 주소를 쓰므로 넉넉하게
     throw new HttpError(404, 'class_not_found', '학급 코드를 다시 확인해 주세요.');
   }
   const { results } = await env.DB.prepare('SELECT id, number, name FROM students WHERE class_id = ? ORDER BY number').bind(c.id).all();
@@ -209,7 +209,7 @@ async function studentLogin(env, request, body) {
     SELECT st.id FROM students st JOIN classes c ON c.id = st.class_id WHERE st.id = ? AND c.code = ?`)
     .bind(studentId, code).first();
   if (!st) {
-    await recordFailure(env, ipKey, 40, 10 * 60e3, 10 * 60e3);
+    await recordFailure(env, ipKey, 150, 10 * 60e3, 3 * 60e3);
     throw new HttpError(401, 'bad_student', '학급 코드와 이름을 다시 확인해 주세요.');
   }
   const cookie = await createSession(env, 'student', st.id);
@@ -347,13 +347,13 @@ async function parentSession(env, request, body) {
   await assertNotLocked(env, ipKey);
   const token = normalizeParentToken(body.token);
   if (token.length < 28) {
-    await recordFailure(env, ipKey, 15, 10 * 60e3, 15 * 60e3);
+    await recordFailure(env, ipKey, 100, 10 * 60e3, 5 * 60e3);
     throw new HttpError(401, 'bad_token', '접근 코드를 다시 확인해 주세요.');
   }
   const hash = await hmac(pepper(env), `parent:${token}`);
   const row = await env.DB.prepare('SELECT id, revoked_at FROM parent_access WHERE token_hash = ?').bind(hash).first();
   if (!row || row.revoked_at) {
-    await recordFailure(env, ipKey, 15, 10 * 60e3, 15 * 60e3);
+    await recordFailure(env, ipKey, 100, 10 * 60e3, 5 * 60e3);
     throw new HttpError(401, row ? 'link_revoked' : 'bad_token',
       row ? '이 링크는 더 이상 사용할 수 없어요. 선생님께 새 링크를 받아 주세요.' : '접근 코드를 다시 확인해 주세요.');
   }
@@ -396,12 +396,12 @@ async function parentPinLogin(env, request, body) {
   const number = Number.parseInt(String(body.number || '').trim(), 10);
   const pin = String(body.pin || '').trim();
   const bad = () => new HttpError(401, 'bad_family_pin', '학급 코드, 학생 번호, 가족 비밀번호를 다시 확인해 주세요.');
-  if (!code || !Number.isInteger(number) || !FPIN_RE.test(pin)) { await recordFailure(env, ipKey, 15, 10 * 60e3, 15 * 60e3); throw bad(); }
+  if (!code || !Number.isInteger(number) || !FPIN_RE.test(pin)) { await recordFailure(env, ipKey, 100, 10 * 60e3, 5 * 60e3); throw bad(); }
   const st = await env.DB.prepare(`
     SELECT st.id, st.family_pin_enc, c.id AS class_id, l.id AS letter_id
     FROM students st JOIN classes c ON c.id = st.class_id JOIN letters l ON l.student_id = st.id
     WHERE c.code = ? AND st.number = ?`).bind(code, number).first();
-  if (!st) { await recordFailure(env, ipKey, 15, 10 * 60e3, 15 * 60e3); throw bad(); }
+  if (!st) { await recordFailure(env, ipKey, 100, 10 * 60e3, 5 * 60e3); throw bad(); }
   // 학생별 잠금: 5번 틀리면 15분 잠김 (4자리를 하나씩 넣어 보는 방법을 막음)
   const stKey = `fpin:${st.id}`;
   await assertNotLocked(env, stKey);
@@ -409,7 +409,7 @@ async function parentPinLogin(env, request, body) {
   const ok = real && timingSafeEqualHex(await hmac(pepper(env), `cmp:${pin}`), await hmac(pepper(env), `cmp:${real}`));
   if (!ok) {
     await recordFailure(env, stKey, 5, 15 * 60e3, 15 * 60e3);
-    await recordFailure(env, ipKey, 15, 10 * 60e3, 15 * 60e3);
+    await recordFailure(env, ipKey, 100, 10 * 60e3, 5 * 60e3);
     throw bad();
   }
   await clearFailures(env, stKey);
@@ -640,7 +640,7 @@ async function registerClass(env, request, body) {
     if (String(e.message || e).includes('UNIQUE')) throw new HttpError(409, 'code_taken', '이미 쓰이고 있는 학급 코드예요. 다른 코드를 정하거나 비워 두세요.');
     throw e;
   }
-  await recordFailure(env, ipKey, 20, 60 * 60e3, 60 * 60e3); // 한 곳에서 1시간에 20개까지
+  await recordFailure(env, ipKey, 40, 60 * 60e3, 30 * 60e3); // 한 곳(학교 인터넷)에서 1시간에 40개까지
   await audit(env, { classId: cid, role: 'teacher', actorId: tid, event: 'class_registered', targetId: cid });
   const cookie = await createSession(env, 'teacher', tid);
   return json({ ok: true, class_id: cid, code }, 200, { 'Set-Cookie': cookie });
