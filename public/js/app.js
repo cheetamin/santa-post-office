@@ -251,4 +251,6 @@ setRoutes({
 initCurtain();
 initEffects();
 // 시계 맞추기는 화면 그리기와 동시에 (모든 서버 응답이 시각을 함께 알려 줘요)
-syncTime(); render();
+// 학생·학부모·선생님 화면은 첫 서버 응답이 시각을 알려 주니, 따로 시계 요청을 보내지 않아요 (접속량 절약)
+if (!/^\/(student|parent|teacher|admin)/.test(window.SANTA_DEMO ? (location.hash.slice(1) || '/') : location.pathname)) syncTime();
+render();

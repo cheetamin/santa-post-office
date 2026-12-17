@@ -823,10 +823,13 @@ export async function mailbox() {
   // ---- 서버 상태 새로 확인 (선생님 수정 요청·부모님 열람·답장 도착을 새로고침 없이 반영)
   const sig = (m) => JSON.stringify([m.letter.status, m.letter.parent_opened, m.reply_arrived, m.reply_read]);
   const mySig = sig(me);
+  // 화면을 켜 둔 채로 오래 두어도 30분 뒤에는 확인을 멈춰요 (접속량 절약, 새로고침하면 다시 확인)
+  const pollUntil = Date.now() + 30 * 60e3;
   const poll = setInterval(async () => {
+    if (Date.now() > pollUntil) { clearInterval(poll); return; }
     if (document.hidden) return;
     try { const m2 = await loadMe(); if (sig(m2) !== mySig) go('/student/mailbox', { replace: true }); } catch { /* 다음에 다시 */ }
-  }, 90000);
+  }, 120000);
 
   // ---- 배달 현황
   const stepNodes = [];

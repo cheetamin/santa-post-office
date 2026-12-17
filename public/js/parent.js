@@ -14,9 +14,15 @@ let currentLetter = null;
 
 // ------------------------------------------------------------ 학부모 만족도 조사: 편지를 읽은 뒤 답장·저장 등 다음 행동을 하려 할 때 한 번
 let fbChecked = null;
+// 상태를 받아 올 때 만족도 응답 여부도 기억해 두어, 같은 요청을 두 번 보내지 않아요 (접속량 절약)
+async function fetchStatus() {
+  const st = await api('GET', '/api/parent/status');
+  fbChecked = !!st.feedback_done;
+  return st;
+}
 async function parentSurveyGate() {
   try { if (sessionStorage.getItem('santa-psurvey')) return; } catch { /* 저장소 없음 */ }
-  if (fbChecked === null) { try { fbChecked = !!(await api('GET', '/api/parent/status')).feedback_done; } catch { return; } }
+  if (fbChecked === null) { try { await fetchStatus(); } catch { return; } }
   if (fbChecked) return;
   const ok = await surveyDialog('parent', { save: (answers, comment) => api('POST', '/api/parent/feedback', { answers, comment }) });
   fbChecked = ok ? true : fbChecked;
@@ -193,7 +199,7 @@ function giftStage(initial) {
     action.replaceChildren(button('서버에서 확인하는 중…', 'busy', null, true));
     for (let i = 0; i < 4; i++) {
       try {
-        st = await api('GET', '/api/parent/status');
+        st = await fetchStatus();
         if (st.state === 'waiting' && st.opens_at - st.server_now < 5000) { await sleep(2000); continue; }
         return paint();
       } catch (e) {
@@ -418,7 +424,7 @@ export async function gift() {
     catch (e) { return isWide() ? codeEntryStage(errMsg(e)) : codeEntry(errMsg(e)); }
   }
   let st;
-  try { st = await api('GET', '/api/parent/status'); }
+  try { st = await fetchStatus(); }
   catch (e) {
     if (e.status === 401) { const m = e.code === 'link_revoked' ? errMsg(e) : ''; return isWide() ? codeEntryStage(m) : codeEntry(m); }
     throw e;
@@ -457,7 +463,7 @@ export async function gift() {
     // 기기 시각이 아니라 서버가 공개 여부를 판단합니다.
     for (let i = 0; i < 4; i++) {
       try {
-        st = await api('GET', '/api/parent/status');
+        st = await fetchStatus();
         if (st.state === 'waiting' && st.opens_at - st.server_now < 5000) { await sleep(2000); continue; }
         return paint();
       } catch (e) {
