@@ -43,7 +43,7 @@ async def main():
         await pg.goto(BASE+'/parent/letter'); await pg.wait_for_timeout(1300)
         await pg.get_by_role('button', name='편지 저장·인쇄').click(); await pg.wait_for_timeout(600)
         # 편지를 읽은 뒤 다른 행동을 하려 하면 학부모 만족도 조사가 먼저 떠요
-        if await pg.get_by_text('학부모님 만족도 조사').count():
+        if await pg.get_by_text('보호자 만족도 조사').count():
             ok(True, '저장 전 학부모 만족도 조사')
             for g in range(3): await pg.get_by_role('dialog').locator('.sv-row').nth(g).locator('.sv-opt').first.click()
             await pg.get_by_role('dialog').get_by_role('button', name='보내기').click(); await pg.wait_for_timeout(900)

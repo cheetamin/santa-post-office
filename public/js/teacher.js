@@ -280,7 +280,7 @@ function famPinCell(s, cls, rerender) {
 function statusTable(students, { onView, cls, rerender } = {}) {
   return h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
     h('caption', { class: 'sr-only' }, '학생별 편지 현황'),
-    h('thead', null, h('tr', null, ['번호', '이름', '가족 비밀번호', '진행 상태', '제출일', '부모님 열람', '답장', '검토'].map((t) => h('th', { scope: 'col' }, t)))),
+    h('thead', null, h('tr', null, ['번호', '이름', '가족 비밀번호', '진행 상태', '제출일', '가족 열람', '답장', '검토'].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', null, students.map((s) => h('tr', null,
       h('td', { class: 'num' }, s.number),
       h('td', null, s.name),
@@ -317,7 +317,7 @@ async function homeView(rerender) {
     h('section', { class: 'card', 'aria-labelledby': 'pg-t' },
       h('h2', { id: 'pg-t', class: 'section-title' }, '우리 반 진행 현황'),
       h('div', { class: 'stat-grid', style: { margin: '12px 0' } },
-        stat('전체 학생', c.total), stat('작성 중', c.draft + c.empty), stat('제출(배달 예정)', c.submitted + c.approved), stat('수정 요청 중', c.revision), stat('부모님 열람', c.opened)),
+        stat('전체 학생', c.total), stat('작성 중', c.draft + c.empty), stat('제출(배달 예정)', c.submitted + c.approved), stat('수정 요청 중', c.revision), stat('가족 열람', c.opened)),
       h('p', { class: 'help' }, '학생이 제출한 편지는 선생님 승인 없이 공개 시각에 보호자에게 배달돼요. 오타가 보이면 [편지 검토]에서 직접 고치거나 학생에게 수정을 요청할 수 있어요.'),
       h('p', null, `편지 제출률 ${rate}%`),
       h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': String(rate), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': '편지 제출률' }, h('span', { style: { width: `${rate}%` } }))),
@@ -326,18 +326,18 @@ async function homeView(rerender) {
       d.students.length ? statusTable(d.students, { onView: goReview, cls: d.class, rerender }) : h('p', { class: 'notice' }, '아직 학생이 없어요. [학생 관리]에서 명단을 붙여 넣어 주세요.')),
     h('div', { class: 'sign sign-small', style: { justifySelf: 'center' } }, h('span', null, `편지 공개 일시: ${formatKST(d.class.opens_at)}`)));
 }
-// 화면 예시: 가상의 예시 반으로 학생·학부모 화면을 미리 눌러 봐요 (우리 반 기록과 완전히 분리)
+// 화면 예시: 가상의 예시 반으로 학생·보호자 화면을 미리 눌러 봐요 (우리 반 기록과 완전히 분리)
 function exampleCard() {
   const open = (as) => { if (window.SANTA_DEMO) { toast('지금 이미 예시 화면이에요.'); return; } window.open(`/demo/?as=${as}`, '_blank', 'noopener'); };
   const btn = (as, emoji, label, sub) => h('button', { type: 'button', class: 'ex-btn', onclick: () => open(as) },
     h('span', { class: 'ex-emoji', 'aria-hidden': 'true' }, emoji), h('b', null, label), h('small', null, sub));
   return h('section', { class: 'card ex-card', 'aria-labelledby': 'ex-t' },
     h('h2', { id: 'ex-t', class: 'section-title' }, h('span', { 'aria-hidden': 'true', style: { fontSize: '24px' } }, '👀'), '화면 예시 보기'),
-    h('p', { class: 'help', style: { margin: '4px 0 10px' } }, '가상의 예시 반으로 아이들과 부모님이 보는 화면을 직접 눌러 볼 수 있어요. 새 창에서 열리고, 예시에서 쓴 내용은 우리 반 기록에 전혀 반영되지 않아요. 수업 전 시연할 때도 좋아요.'),
+    h('p', { class: 'help', style: { margin: '4px 0 10px' } }, '가상의 예시 반으로 아이들과 가족이 보는 화면을 직접 눌러 볼 수 있어요. 새 창에서 열리고, 예시에서 쓴 내용은 우리 반 기록에 전혀 반영되지 않아요. 수업 전 시연할 때도 좋아요.'),
     h('div', { class: 'ex-grid' },
       btn('student', '✏️', '학생 화면', '마음 떠올리기 → 쓰기 → 꾸미기 → 보내기'),
-      btn('parent-wait', '🎁', '학부모(가족) 화면 · 도착 전', '크리스마스까지 남은 시간'),
-      btn('parent-open', '💌', '학부모(가족) 화면 · 편지 열기', '크리스마스 아침에 보는 편지와 답장')));
+      btn('parent-wait', '🎁', '가족 화면 · 도착 전', '크리스마스까지 남은 시간'),
+      btn('parent-open', '💌', '가족 화면 · 편지 열기', '크리스마스 아침에 보는 편지와 답장')));
 }
 
 const stat = (label, n) => h('div', { class: 'stat' }, h('b', null, n), h('span', null, label));
@@ -382,7 +382,7 @@ function bgmCard(cls, rerender) {
     file.value = '';
   });
   const kids = [
-    h('h2', { id: 'bgm-t', class: 'section-title' }, h('span', { 'aria-hidden': 'true', style: { fontSize: '26px' } }, '🎵'), '배경음악 (학부모 편지 열기 화면)'),
+    h('h2', { id: 'bgm-t', class: 'section-title' }, h('span', { 'aria-hidden': 'true', style: { fontSize: '26px' } }, '🎵'), '배경음악 (보호자 편지 열기 화면)'),
     h('p', { class: 'help', style: { margin: '6px 0' } }, '우리 반이 녹음한 캐롤을 올리면, 보호자가 [편지 열어 보기]를 누르는 순간 잔잔하게 흘러나와요. 오른쪽 아래 🎵 버튼으로 언제든 끄고 켤 수 있어요. (mp3·m4a·wav, 20MB 이하)'),
   ];
   if (b) {
@@ -395,7 +395,7 @@ function bgmCard(cls, rerender) {
       catch (e) { toast(errMsg(e), { error: true }); }
     });
     const del = h('button', { type: 'button', class: 'mini-btn red', onclick: async () => {
-      const ok = await confirmDialog({ title: '배경음악 삭제', body: h('p', null, '올린 캐롤을 지울까요? 학부모 화면에서도 더 이상 나오지 않아요.'), okLabel: '삭제', cancelLabel: '취소' });
+      const ok = await confirmDialog({ title: '배경음악 삭제', body: h('p', null, '올린 캐롤을 지울까요? 보호자 화면에서도 더 이상 나오지 않아요.'), okLabel: '삭제', cancelLabel: '취소' });
       if (!ok) return;
       try { await api('DELETE', `/api/teacher/classes/${cls.id}/bgm`); toast('배경음악을 지웠어요.'); rerender(); }
       catch (e) { toast(errMsg(e), { error: true }); }
@@ -403,7 +403,7 @@ function bgmCard(cls, rerender) {
     kids.push(
       h('p', { class: 'bgm-file' }, `🎶 ${b.name} · ${fmtSize(b.size)}`),
       preview,
-      h('div', { class: 'bgm-row' }, h('label', { for: 'bgm-vol' }, '학부모 화면 음량'), vol, volTxt, pick, file, del));
+      h('div', { class: 'bgm-row' }, h('label', { for: 'bgm-vol' }, '보호자 화면 음량'), vol, volTxt, pick, file, del));
   } else {
     kids.push(h('div', { class: 'bgm-row' }, pick, file));
   }
@@ -759,7 +759,7 @@ async function letterReview(letterId, rerender, nav) {
     h('div', { class: 'card', style: { display: 'grid', gap: '10px' } },
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
         h('h2', { class: 'section-title' }, `${r.student.number}번 ${r.student.name}`), statusChip(l.status, { hasContent: true })),
-      h('p', { class: 'help' }, `제출: ${l.submitted_at ? formatKST(l.submitted_at) : '-'} · 확인 완료: ${l.approved_at ? formatKST(l.approved_at) : '-'} · 부모님 열람: ${l.parent_opened_at ? formatKST(l.parent_opened_at) : '아직'} · 답장: ${r.reply_arrived_at ? '도착 (내용은 학생·보호자만 열람)' : '없음'}`),
+      h('p', { class: 'help' }, `제출: ${l.submitted_at ? formatKST(l.submitted_at) : '-'} · 확인 완료: ${l.approved_at ? formatKST(l.approved_at) : '-'} · 가족 열람: ${l.parent_opened_at ? formatKST(l.parent_opened_at) : '아직'} · 답장: ${r.reply_arrived_at ? '도착 (내용은 학생·보호자만 열람)' : '없음'}`),
       h('label', { for: 'fb', class: 'label' }, '선생님 의견'), fb,
       l.status === 'revision' ? h('p', { class: 'notice' }, '학생에게 수정을 요청한 상태예요. 학생이 고쳐서 다시 보내면 배달 예정으로 바뀌어요. (그 전까지는 배달되지 않아요)') : null,
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
@@ -871,7 +871,7 @@ async function progressView() {
       h('h1', { class: 'section-title' }, img('/assets/icons/star.png', '', { 'aria-hidden': 'true' }), '학급 진행 상황'),
       h('div', { class: 'stat-grid', style: { marginTop: '12px' } },
         stat('시작 전', c.empty), stat('작성 중', c.draft), stat('제출(배달 예정)', c.submitted + c.approved), stat('수정 요청 중', c.revision),
-        stat('부모님 열람', c.opened), stat('답장 도착', c.replied))),
+        stat('가족 열람', c.opened), stat('답장 도착', c.replied))),
     h('section', { class: 'card' },
       h('h2', { class: 'section-title' }, `학생 만족도 조사 (${surveys.length}명 응답)`),
       h('p', { class: 'help', style: { margin: '6px 0' } }, '편지 쓰기를 마치고 꾸미기로 넘어갈 때 학생에게 물어봐요. 5점 만점 평균이에요.'),

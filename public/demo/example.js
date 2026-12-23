@@ -98,7 +98,7 @@ async function enterAs(role, info) {
   return '#/parent';
 }
 
-const ROLES = { student: '학생 화면', 'parent-wait': '학부모(가족) 화면 · 편지 도착 전', 'parent-open': '학부모(가족) 화면 · 편지 열기' };
+const ROLES = { student: '학생 화면', 'parent-wait': '가족 화면 · 편지 도착 전', 'parent-open': '가족 화면 · 편지 열기' };
 const params = new URLSearchParams(location.search);
 let role = params.get('as');
 if (!ROLES[role]) role = 'student';

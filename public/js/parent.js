@@ -1,4 +1,4 @@
-// 학부모 화면: 크리스마스 선물함(대기) / 편지함 / 답장
+// 보호자 화면: 크리스마스 선물함(대기) / 편지함 / 답장
 import { h, img, deco, btn, toast, errMsg, confirmDialog, countdown, renderLetter, renderEnvelope, formatKST, surveyDialog } from './ui.js';
 import { api, sleep } from './api.js';
 import { go, link, render } from './router.js';
@@ -12,7 +12,7 @@ const isWide = () => false && isWideScreen();
 let cachedLetter = null;
 let currentLetter = null;
 
-// ------------------------------------------------------------ 학부모 만족도 조사: 편지를 읽은 뒤 답장·저장 등 다음 행동을 하려 할 때 한 번
+// ------------------------------------------------------------ 보호자 만족도 조사: 편지를 읽은 뒤 답장·저장 등 다음 행동을 하려 할 때 한 번
 let fbChecked = null;
 // 상태를 받아 올 때 만족도 응답 여부도 기억해 두어, 같은 요청을 두 번 보내지 않아요 (접속량 절약)
 async function fetchStatus() {
@@ -46,7 +46,7 @@ function miniLogo() {
   return h('div', { class: 'sign sign-small mini-logo' },
     h('span', { class: 'a' }, '우리 반 비밀'),
     h('span', { class: 'b' }, '산타 ', h('span', null, '우체국')),
-    h('span', { class: 'c' }, '학부모님 전용'));
+    h('span', { class: 'c' }, '가족 전용'));
 }
 
 function parentShell(title, icon, ...children) {
@@ -112,7 +112,7 @@ function codeEntry(errorText) {
   return parentShell('크리스마스 선물함', '/assets/icons/gift.png',
     h('div', { class: 'greet-row' },
       deco('/assets/characters/reindeer.png', 'peek peek-left'),
-      h('div', { class: 'card' }, h('h2', null, '학부모님, 안녕하세요!'), h('p', null, '우리 아이가 정성껏 준비한 편지를 받으러 오셨군요.')),
+      h('div', { class: 'card' }, h('h2', null, '보호자님, 안녕하세요!'), h('p', null, '우리 아이가 정성껏 준비한 편지를 받으러 오셨군요.')),
       deco('/assets/characters/santa.png', 'peek peek-right')),
     h('div', { class: 'wood-frame', style: { maxWidth: '640px', margin: '0 auto' } }, form, more),
     h('p', { class: 'footer-note' }, '이 서비스는 학급 편지 쓰기 수업을 위해 운영되며, 학년도가 끝나면 선생님이 자료를 삭제합니다.'));
@@ -128,7 +128,7 @@ function stageLogo(at, fz, logoBox, barBox) {
   at(h('div', { class: 'st-col st-red' },
     h('span', { class: 'st-wood', style: { fontSize: fz(24), fontFamily: 'var(--font-title)', textShadow: 'none' } }, '우리 반 비밀'),
     h('span', { style: { fontSize: fz(42), fontFamily: 'var(--font-title)' } }, '산타 ', h('span', { class: 'green' }, '우체국'))), logoBox);
-  at(h('span', { class: 'st-wood', style: { fontSize: fz(21), fontFamily: 'var(--font-title)' } }, '학부모님 전용'), barBox);
+  at(h('span', { class: 'st-wood', style: { fontSize: fz(21), fontFamily: 'var(--font-title)' } }, '가족 전용'), barBox);
 }
 
 function codeEntryStage(errorText) {
@@ -136,7 +136,7 @@ function codeEntryStage(errorText) {
   stageLogo(at, fz, [58, 38, 244, 98], [78, 140, 214, 34]);
   homeLink(at, fz);
   at(h('h1', { class: 'st-ink', style: { fontSize: fz(54) } }, '크리스마스 선물함'), [562, 78, 440, 100]);
-  at(h('div', { class: 'st-col' }, h('h2', { class: 'st-ink', style: { fontSize: fz(36) } }, '학부모님, 안녕하세요!'),
+  at(h('div', { class: 'st-col' }, h('h2', { class: 'st-ink', style: { fontSize: fz(36) } }, '보호자님, 안녕하세요!'),
     h('p', { class: 'st-sub', style: { fontSize: fz(21) } }, '우리 아이가 정성껏 준비한 편지를 받으러 오셨군요.')), [445, 212, 570, 110]);
   at(h('p', { class: 'st-white', style: { fontSize: fz(33) } }, '크리스마스에 도착하는 마음'), [500, 388, 430, 56]);
   const input = h('input', { class: 'input', id: 'access-code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '40', placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX', style: { fontSize: 'max(16px, 1.7cqw)', minHeight: 'max(44px, 4.4cqw)', textAlign: 'center' } });
@@ -161,7 +161,7 @@ function giftStage(initial) {
   stageLogo(at, fz, [58, 38, 244, 98], [78, 140, 214, 34]);
   homeLink(at, fz);
   at(h('h1', { class: 'st-ink', style: { fontSize: fz(54) } }, '크리스마스 선물함'), [562, 78, 440, 100]);
-  at(h('div', { class: 'st-col' }, h('h2', { class: 'st-ink', style: { fontSize: fz(36) } }, '학부모님, 안녕하세요!'),
+  at(h('div', { class: 'st-col' }, h('h2', { class: 'st-ink', style: { fontSize: fz(36) } }, '보호자님, 안녕하세요!'),
     h('p', { class: 'st-sub', style: { fontSize: fz(21) } }, `${st.class_name} 어린이 산타가 정성껏 준비한 특별한 편지가 기다리고 있어요.`)), [445, 212, 570, 110]);
   at(h('p', { class: 'st-white', style: { fontSize: fz(33) } }, '크리스마스에 도착하는 마음'), [500, 388, 430, 56]);
   const msg = at(h('p', { class: 'st-ink', 'aria-live': 'polite', style: { fontSize: fz(26), lineHeight: '1.5' } }), [250, 476, 950, 76]);
@@ -340,7 +340,7 @@ const printLetter = saveDialog;
 function letterStage(l) {
   const { node, at, fz } = makeStage('/assets/stage/letterbox.jpg', GW, GH, 579, { bg: 'linear-gradient(#1e2e8c, #4a5cba 60%, #f2f3fb 88%)', label: '크리스마스 편지함' });
   at(h('h1', { class: 'st-ink', style: { fontSize: fz(56) } }, '크리스마스 편지함'), [532, 60, 492, 104]);
-  at(h('p', { class: 'st-ink', style: { fontSize: fz(25), fontFamily: 'var(--font-title)' } }, l.recipient || '사랑하는 부모님께'), [1102, 82, 300, 64]);
+  at(h('p', { class: 'st-ink', style: { fontSize: fz(25), fontFamily: 'var(--font-title)' } }, l.recipient || '사랑하는 가족에게'), [1102, 82, 300, 64]);
   homeLink(at, fz, [1296, 14, 140, 44]);
   at(h('button', { type: 'button', class: 'st-btn dark st-pill', onclick: () => {
     confirmDialog({ title: '아이가 꾸민 편지지', okLabel: '닫기', cancelLabel: '인쇄하기', body: h('div', { style: { maxHeight: '60vh', overflowY: 'auto' } }, renderLetter(l, { ariaLabel: '아이가 꾸민 편지' })) })
@@ -362,7 +362,7 @@ function replyStage(existing) {
   at(h('h1', { class: 'st-ink', style: { fontSize: fz(46) } }, '어린이 산타에게 답장을 써요!'), [446, 122, 634, 88]);
   const side = (box, label, el) => at(el, box);
   const sp = (t, extra = {}) => h('span', { class: 'st-inner', style: { fontSize: fz(27), paddingLeft: '40%', textAlign: 'left', width: '100%', ...extra } }, t);
-  side([30, 298, 246, 82], '', h('div', { class: 'st-ink', style: { fontFamily: 'var(--font-title)' } }, sp('학부모님 전용')));
+  side([30, 298, 246, 82], '', h('div', { class: 'st-ink', style: { fontFamily: 'var(--font-title)' } }, sp('가족 전용')));
   side([30, 390, 246, 78], '', link('/parent/letter', { class: 'st-btn dark', style: { textDecoration: 'none', borderRadius: '2cqw' } }, sp('도착한 편지')));
   side([38, 480, 230, 62], '', h('span', { class: 'st-btn', 'aria-current': 'page', style: { fontFamily: 'var(--font-title)' } }, sp('답장 쓰기', { paddingLeft: '36%' })));
   side([30, 562, 246, 78], '', link('/parent', { class: 'st-btn dark', style: { textDecoration: 'none', borderRadius: '2cqw' } }, sp('나의 선물함')));
@@ -506,7 +506,7 @@ export async function gift() {
   return parentShell('크리스마스 선물함', '/assets/icons/gift.png',
     h('div', { class: 'greet-row' },
       deco('/assets/characters/reindeer.png', 'peek peek-left'),
-      h('div', { class: 'card' }, h('h2', null, '학부모님, 안녕하세요!'), h('p', null, `${st.class_name} 어린이 산타가 정성껏 준비한 특별한 편지가 기다리고 있어요.`)),
+      h('div', { class: 'card' }, h('h2', null, '보호자님, 안녕하세요!'), h('p', null, `${st.class_name} 어린이 산타가 정성껏 준비한 특별한 편지가 기다리고 있어요.`)),
       deco('/assets/characters/santa.png', 'peek peek-right')),
     h('div', { class: 'wood-frame wait-main' },
       h('div', { class: 'inner' },

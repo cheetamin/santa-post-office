@@ -156,7 +156,7 @@ const PAPER_DECO = {
 };
 
 /**
- * 편지를 실제 편지 형식으로 그립니다. 학생·교사·학부모 화면이 모두 이 함수를 써서 같은 모습으로 보입니다.
+ * 편지를 실제 편지 형식으로 그립니다. 학생·교사·보호자 화면이 모두 이 함수를 써서 같은 모습으로 보입니다.
  * opts.placeholders: 비어 있는 칸을 흐린 안내문으로 표시
  * opts.stickerLayer: 스티커 층을 바깥에서 받아 씀 (꾸미기 화면에서 끌어 옮기기용)
  */
@@ -307,7 +307,7 @@ export function statusChip(status, { hasContent = true } = {}) {
   return h('span', { class: `chip ${cls}` }, label);
 }
 
-// ------------------------------------------------------------ 만족도 조사 창 (학생·학부모·교사 공통)
+// ------------------------------------------------------------ 만족도 조사 창 (학생·보호자·교사 공통)
 import { SURVEYS, SURVEY_SCALE } from './shared.js';
 /** 만족도 조사를 띄웁니다. save(answers, comment)가 성공하면 true, [나중에 할게요]면 false */
 export function surveyDialog(role, { save, existing = null, intro = null } = {}) {

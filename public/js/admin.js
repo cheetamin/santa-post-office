@@ -1,12 +1,12 @@
 // 전체 관리자 화면 (/admin) — 서비스 운영자만 (ADMIN_PASSWORD)
-// 학교·학급 정보와 학생·학부모·교사 만족도 조사 결과를 한눈에 봅니다. 학생 이름·편지 본문은 보여 주지 않아요.
+// 학교·학급 정보와 학생·보호자·교사 만족도 조사 결과를 한눈에 봅니다. 학생 이름·편지 본문은 보여 주지 않아요.
 import { h, img, toast, errMsg, formatKST, confirmDialog } from './ui.js';
 import { api } from './api.js';
 import { go, link } from './router.js';
 import { sceneInterior } from './layout.js';
 import { SURVEY_SCALE } from './shared.js';
 
-const ROLE_LABEL = { student: '학생', parent: '학부모', teacher: '교사' };
+const ROLE_LABEL = { student: '학생', parent: '보호자', teacher: '교사' };
 let tab = 'summary';
 
 function loginView(errText) {
@@ -48,7 +48,7 @@ function summaryView(d) {
       h('h2', { class: 'section-title' }, '전체 현황'),
       h('div', { class: 'stat-grid', style: { marginTop: '10px' } },
         stat('학교', s.schools), stat('선생님', s.teachers), stat('학급', s.classes), stat('학생', s.students),
-        stat(`편지 제출 (${pct(s.submitted, s.students)})`, s.submitted), stat(`부모님 열람 (${pct(s.opened, s.students)})`, s.opened), stat(`답장 (${pct(s.replies, s.students)})`, s.replies))),
+        stat(`편지 제출 (${pct(s.submitted, s.students)})`, s.submitted), stat(`가족 열람 (${pct(s.opened, s.students)})`, s.opened), stat(`답장 (${pct(s.replies, s.students)})`, s.replies))),
     h('section', { class: 'card' },
       h('h2', { class: 'section-title' }, '만족도 조사 요약 (5점 만점)'),
       h('div', { class: 'adm-fb-sum' }, ['student', 'parent', 'teacher'].map((r) => {
@@ -80,7 +80,7 @@ async function resetTeacherPw(c) {
 function classesView(d) {
   const rows = d.classes;
   const exportBtn = h('button', { type: 'button', class: 'mini-btn green', onclick: () => csvDownload(`산타우체국_학교학급_${new Date().toISOString().slice(0, 10)}.csv`, [
-    ['지역', '학교', '선생님', '아이디', '학급', '학급 코드', '학생 수', '작성 시작', '제출', '수정 요청 중', '부모님 열람', '답장', '학생 설문', '학부모 설문', '공개 시각', '학급 만든 날'],
+    ['지역', '학교', '선생님', '아이디', '학급', '학급 코드', '학생 수', '작성 시작', '제출', '수정 요청 중', '가족 열람', '답장', '학생 설문', '보호자 설문', '공개 시각', '학급 만든 날'],
     ...rows.map((c) => [c.region_name, c.school || '(미입력)', c.teacher_name, c.teacher_username, c.name, c.code, c.students, c.started, c.submitted, c.revision, c.opened, c.replies, c.fb_student, c.fb_parent, formatKST(c.opens_at), formatKST(c.created_at)]),
   ]) }, 'CSV 내려받기');
   return h('div', { style: { display: 'grid', gap: '16px' } },
@@ -89,7 +89,7 @@ function classesView(d) {
       h('p', { class: 'help', style: { margin: '6px 0 10px' } }, '학생 이름과 편지 내용은 이 화면에 나오지 않아요. 학교 이름은 선생님이 가입·설정에서 입력한 값이에요. 선생님이 비밀번호를 잊으셨다면 학급 코드로 찾아 [임시 비밀번호]를 눌러 주세요.'),
       rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
         h('caption', { class: 'sr-only' }, '학교·학급 정보'),
-        h('thead', null, h('tr', null, ['지역', '학교', '선생님', '학급', '코드', '학생', '제출', '수정 요청', '열람', '답장', '학생 설문', '학부모 설문', '만든 날', '비밀번호'].map((t) => h('th', { scope: 'col' }, t)))),
+        h('thead', null, h('tr', null, ['지역', '학교', '선생님', '학급', '코드', '학생', '제출', '수정 요청', '열람', '답장', '학생 설문', '보호자 설문', '만든 날', '비밀번호'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', null, rows.map((c) => h('tr', null,
           h('td', null, c.region_name || '-'), h('td', null, c.school || h('span', { class: 'help' }, '(미입력)')), h('td', null, c.teacher_username.startsWith('c_') ? '학급 코드 로그인' : `${c.teacher_name} (${c.teacher_username})`), h('td', null, c.name), h('td', null, h('code', null, c.code)),
           h('td', { class: 'num' }, c.students), h('td', { class: 'num' }, `${c.submitted} (${pct(c.submitted, c.students)})`), h('td', { class: 'num' }, c.revision),
@@ -145,7 +145,7 @@ export async function page() {
     if (e.status === 503) return loginView(errMsg(e));
     throw e;
   }
-  const TABS = [['summary', '전체 현황'], ['classes', '학교·학급 정보'], ['student', '학생 만족도'], ['parent', '학부모 만족도'], ['teacher', '교사 만족도']];
+  const TABS = [['summary', '전체 현황'], ['classes', '학교·학급 정보'], ['student', '학생 만족도'], ['parent', '보호자 만족도'], ['teacher', '교사 만족도']];
   const nav = h('nav', { class: 'adm-tabs', 'aria-label': '관리자 메뉴' }, TABS.map(([id, label]) =>
     h('button', { type: 'button', 'aria-current': String(tab === id), onclick: () => { tab = id; go('/admin', { replace: true }); } }, label)));
   const body = tab === 'summary' ? summaryView(d) : tab === 'classes' ? classesView(d) : feedbackView(d, tab);

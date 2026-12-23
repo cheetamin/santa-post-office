@@ -5,7 +5,7 @@
 import json, sys, asyncio, re
 from playwright.async_api import async_playwright
 BASE = sys.argv[1]; pre = json.load(open(sys.argv[2])); post = json.load(open(sys.argv[3]))
-DONE = '어린이 산타의 소중한 편지가 산타 우체국에 도착했어요! 12월 25일 00시 00분에 부모님께 마음이 전달돼요. 우리 함께 크리스마스를 기다려요!'
+DONE = '어린이 산타의 소중한 편지가 산타 우체국에 도착했어요! 12월 25일 00시 00분에 가족에게 마음이 전달돼요. 우리 함께 크리스마스를 기다려요!'
 R = []
 def ok(c, n): R.append(('PASS' if c else 'FAIL') + '  ' + n)
 
@@ -100,7 +100,7 @@ async def main():
         st = await steps(sp)
         ok(st == ['done'] * 5, f'열람 완료·답장 도착 반영 {st}')
         ok(await sp.locator('.mb-box.has-reply .mb-newmail').count() == 1, '새 답장: 우체통 반짝임·작은 편지')
-        await sp.get_by_role('button', name='부모님 답장 읽기', exact=True).click(); await sp.wait_for_timeout(600)
+        await sp.get_by_role('button', name='가족 답장 읽기', exact=True).click(); await sp.wait_for_timeout(600)
         ok(await sp.get_by_role('dialog').get_by_text('네 편지 덕분에 행복한 크리스마스야').is_visible(), '부모님 답장 읽기(크리스마스 편지지)')
         await sp.get_by_role('dialog').get_by_role('button', name='닫기').click(); await sp.wait_for_timeout(1300)
         ok(await sp.locator('.mb-box.has-reply').count() == 0, '읽은 뒤에는 새 편지 표시가 사라짐')

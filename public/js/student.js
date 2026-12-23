@@ -43,7 +43,7 @@ function shell({ me, title, icon, current, saveEl, children }) {
 
 function lockedBanner(me, onChange) {
   const l = me.letter;
-  const msg = '우체통에 넣은 편지예요. 크리스마스에 부모님께 배달돼요. 고치고 싶으면 [다시 고치기]를 눌러요.';
+  const msg = '우체통에 넣은 편지예요. 크리스마스에 가족에게 배달돼요. 고치고 싶으면 [다시 고치기]를 눌러요.';
   return h('div', { class: 'banner banner-green', role: 'status' },
     h('span', null, msg),
     h('button', { type: 'button', class: 'mini-btn', onclick: () => unsubmit(me, onChange) }, '다시 고치기'));
@@ -132,8 +132,8 @@ export async function home() {
     { label: '편지 작성하기', icon: '/assets/icons/letter.png', done: filled === requiredCount, text: filled === requiredCount ? '완료' : `${filled}/${requiredCount}칸` },
     { label: '편지 보내기', icon: '/assets/icons/mailbox.png', done: sent, text: sent ? '완료' : l.status === 'revision' ? '다시 고쳐요' : '아직' },
     { label: '산타 우체국 보관 중', icon: '/assets/icons/snowflake.png', done: sent, text: sent ? '안전하게 보관!' : l.status === 'revision' ? '고쳐서 다시 보내요' : '보내면 시작' },
-    { label: '부모님 편지 열람', icon: '/assets/icons/lock.png', done: l.parent_opened, text: l.parent_opened ? '열어 보셨어요!' : `${t.m}월 ${t.d}일 ${t.h}시부터!` },
-    { label: '부모님 답장', icon: '/assets/icons/gift.png', done: me.reply_arrived, text: me.reply_arrived ? '도착했어요!' : opened ? '아직 도착하지 않았어요.' : '크리스마스에 확인해요' },
+    { label: '가족 편지 열람', icon: '/assets/icons/lock.png', done: l.parent_opened, text: l.parent_opened ? '열어 보셨어요!' : `${t.m}월 ${t.d}일 ${t.h}시부터!` },
+    { label: '가족 답장', icon: '/assets/icons/gift.png', done: me.reply_arrived, text: me.reply_arrived ? '도착했어요!' : opened ? '아직 도착하지 않았어요.' : '크리스마스에 확인해요' },
   ];
   const nowIdx = steps.findIndex((x) => !x.done);
   const status = h('section', { class: 'sh-panel sh-status', 'aria-labelledby': 'sh-st' },
@@ -516,7 +516,7 @@ export async function decorate() {
     if (!(await confirmDialog({ title: '꾸미기를 처음으로 되돌릴까요?', message: '편지지·봉투·우표·스티커만 처음 상태로 돌아가요.\n내가 쓴 편지 내용은 그대로 남아요.', okLabel: '초기화' }))) return;
     style = normalizeStyle(DEFAULT_STYLE); selected = -1; save('꾸미기를 처음으로 되돌렸어요.'); syncChoices(); drawLetter();
   };
-  const showPreview = () => confirmDialog({ title: '부모님이 받으실 모습', okLabel: '닫기', cancelLabel: '계속 꾸미기',
+  const showPreview = () => confirmDialog({ title: '가족이 받으실 모습', okLabel: '닫기', cancelLabel: '계속 꾸미기',
     body: h('div', { class: 'dc-pv' }, renderEnvelope(style), h('div', { class: 'dc-pv-letter' }, renderLetter({ ...l, style }, { ariaLabel: '완성된 편지' }))) });
 
   drawLetter();
@@ -576,7 +576,7 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 const kstText = (ms) => { const p = kstParts(ms); const d = new Date(ms + 9 * 3600e3);
   return `${d.getUTCFullYear()}년 ${p.m}월 ${p.d}일 (${'일월화수목금토'[d.getUTCDay()]}) ${p.h}시 ${p.mi}분`; };
 
-function letterPreviewDialog(l, title = '부모님이 받으실 편지') {
+function letterPreviewDialog(l, title = '가족이 받으실 편지') {
   return confirmDialog({ title, okLabel: '닫기', cancelLabel: '편지 쓰기로 가기',
     body: h('div', { class: 'dc-pv' }, renderEnvelope(l.style), h('div', { class: 'dc-pv-letter' }, renderLetter(l, { placeholders: true, ariaLabel: '내 편지' }))) })
     .then((ok) => { if (ok === false && editable(l)) go('/student/write'); });
@@ -587,10 +587,10 @@ const CHECKS = [
   ['편지의 짜임을 잘 지켰어요.', '받는 사람, 첫인사, 전하고 싶은 말, 끝인사, 쓴 날짜, 쓴 사람이 있어요.'],
   ['전하고 싶은 마음을 구체적인 경험과 함께 썼어요.', '고마웠던 일, 행복했던 일 같은 경험을 넣었어요.'],
   ['맞춤법과 띄어쓰기를 확인했어요.', '틀린 글자가 없는지 소리 내어 다시 읽어 봤어요.'],
-  ['높임말을 바르게 사용했어요.', '부모님께 예의 바른 표현으로 썼어요.'],
-  ['내가 전하고 싶은 마음이 진솔하게 담겼어요.', '부모님이 읽으시면 기뻐하실 거예요! ♥'],
+  ['높임말을 바르게 사용했어요.', '가족에게 예의 바른 표현으로 썼어요.'],
+  ['내가 전하고 싶은 마음이 진솔하게 담겼어요.', '가족이 읽으시면 기뻐하실 거예요! ♥'],
 ];
-export const SEND_DONE_MSG = '어린이 산타의 소중한 편지가 산타 우체국에 도착했어요! 12월 25일 00시 00분에 부모님께 마음이 전달돼요. 우리 함께 크리스마스를 기다려요!';
+export const SEND_DONE_MSG = '어린이 산타의 소중한 편지가 산타 우체국에 도착했어요! 12월 25일 00시 00분에 가족에게 마음이 전달돼요. 우리 함께 크리스마스를 기다려요!';
 
 export async function send() {
   const me = await loadMe();
@@ -621,7 +621,7 @@ export async function send() {
       h('ul', { class: 'sd-sent-list' },
         h('li', null, h('b', null, '보낸 시각'), h('span', null, formatKST(l.submitted_at))),
         h('li', null, h('b', null, '배달 상태'), h('span', null, `우체국에 안전하게 보관 중이에요.${l.status === 'approved' ? ' 선생님도 읽어 보셨어요!' : ''}`)),
-        h('li', null, h('b', null, '부모님께'), h('span', null, `${kstText(me.class.opens_at)}에 전달돼요.`))),
+        h('li', null, h('b', null, '가족에게'), h('span', null, `${kstText(me.class.opens_at)}에 전달돼요.`))),
       h('p', { class: 'sd-note' }, '고치고 싶은 곳이 생기면 [다시 고치기]를 눌러 우체통에서 꺼낼 수 있어요.'));
     buttons = [
       h('button', { type: 'button', class: 'wr-btn cream', onclick: () => unsubmit(me, () => go('/student/write')) }, '✎ 다시 고치기'),
@@ -766,9 +766,9 @@ export function deliverySteps(me, now) {
       done: sentNow, sub: sentNow ? '완료' : l.status === 'revision' ? '다시 다듬는 중' : '보내기 전' },
     { key: 'store', icon: 'status_stored.png', title: '산타 우체국 보관',
       done: sentNow && opened, sub: sentNow ? (opened ? '배달 출발' : '보관 중') : l.status === 'revision' ? '고쳐서 다시 보내요' : '대기 중' },
-    { key: 'open', icon: 'status_locked.png', title: '부모님 열람',
+    { key: 'open', icon: 'status_locked.png', title: '가족 열람',
       done: !!l.parent_opened, sub: l.parent_opened ? '열람 완료' : sentNow && opened ? '열어 보시길 기다리는 중' : '대기 중' },
-    { key: 'reply', icon: 'status_reply.png', title: '부모님 답장',
+    { key: 'reply', icon: 'status_reply.png', title: '가족 답장',
       done: !!me.reply_arrived, sub: me.reply_arrived ? '답장 도착' : l.parent_opened ? '기다리는 중' : '대기 중' },
   ];
   // 보관 단계: 제출되어 크리스마스를 기다리는 동안은 '현재 진행' 상태로 표시
@@ -780,8 +780,8 @@ export function deliverySteps(me, now) {
 
 function replyDialog(reply) {
   const paper = renderLetter({ recipient: reply.recipient, greeting: '', body: reply.body, closing: '', written_date: '', sender: reply.sender, ps: '',
-    style: { paper: 'classic', envelope: 'red', stamp: 'santa', stickers: [] } }, { ariaLabel: '부모님 답장' });
-  return confirmDialog({ title: '부모님의 답장이 도착했어요!', okLabel: '닫기', cancelLabel: '우체통으로',
+    style: { paper: 'classic', envelope: 'red', stamp: 'santa', stickers: [] } }, { ariaLabel: '가족 답장' });
+  return confirmDialog({ title: '가족의 답장이 도착했어요!', okLabel: '닫기', cancelLabel: '우체통으로',
     body: h('div', { class: 'mb-reply' }, img(MBX + 'decor_bells.png', '', { class: 'mb-reply-bells', 'aria-hidden': 'true' }), paper,
       h('p', { class: 'help', style: { textAlign: 'center' } }, '이 답장은 나만 볼 수 있어요.')) });
 }
@@ -820,7 +820,7 @@ export async function mailbox() {
   tick();
   const timer = setInterval(tick, 1000);
 
-  // ---- 서버 상태 새로 확인 (선생님 수정 요청·부모님 열람·답장 도착을 새로고침 없이 반영)
+  // ---- 서버 상태 새로 확인 (선생님 수정 요청·가족 열람·답장 도착을 새로고침 없이 반영)
   const sig = (m) => JSON.stringify([m.letter.status, m.letter.parent_opened, m.reply_arrived, m.reply_read]);
   const mySig = sig(me);
   // 화면을 켜 둔 채로 오래 두어도 30분 뒤에는 확인을 멈춰요 (접속량 절약, 새로고침하면 다시 확인)
@@ -867,15 +867,15 @@ export async function mailbox() {
       sentNow ? `${formatKST(l.submitted_at)}에 보냈어요.` : l.status === 'revision' ? '선생님이 조금 더 다듬어 보자고 했어요.' : '아직 보내지 않았어요.',
       !sentNow ? goBtn(l.status === 'revision' ? '고치러 가기' : '편지 보내러 가기', filled === requiredCount ? '/student/send' : '/student/write') : null],
     ['status_stored.png', '우체국 보관',
-      sentNow ? (opened ? '크리스마스! 편지가 부모님께 배달되었어요.' : '우체국에 안전하게 보관 중이에요.') : l.status === 'revision' ? '선생님 의견대로 고쳐서 다시 보내 주세요.' : '편지를 보내면 우체국에 보관돼요.', null],
-    ['status_locked.png', '부모님 열람',
-      l.parent_opened ? `부모님이 편지를 열어 보셨어요!${l.parent_opened_at ? ` (${formatKST(l.parent_opened_at)})` : ''}`
+      sentNow ? (opened ? '크리스마스! 편지가 가족에게 배달되었어요.' : '우체국에 안전하게 보관 중이에요.') : l.status === 'revision' ? '선생님 의견대로 고쳐서 다시 보내 주세요.' : '편지를 보내면 우체국에 보관돼요.', null],
+    ['status_locked.png', '가족 열람',
+      l.parent_opened ? `가족이 편지를 열어 보셨어요!${l.parent_opened_at ? ` (${formatKST(l.parent_opened_at)})` : ''}`
         : !opened ? `${kstParts(opensAt).m}월 ${kstParts(opensAt).d}일 ${kstParts(opensAt).h}시부터 열람 가능해요.`
-          : sentNow ? '부모님이 편지를 열어 보시면 여기에 표시돼요.' : '편지를 다시 보내면 부모님께 전달돼요.', null],
-    ['status_reply.png', '부모님 답장',
+          : sentNow ? '가족이 편지를 열어 보시면 여기에 표시돼요.' : '편지를 다시 보내면 가족에게 전달돼요.', null],
+    ['status_reply.png', '가족 답장',
       me.reply_arrived ? (replyNew ? '새 답장이 도착했어요!' : '답장을 읽었어요. 언제든 다시 볼 수 있어요.')
         : !opened ? '크리스마스 이후에 이곳에서 확인할 수 있어요.' : '답장은 가족마다 사정에 따라 늦거나 없을 수도 있어요. 내 마음은 편지에 잘 담겨 전해졌어요.',
-      me.reply_arrived ? h('button', { type: 'button', class: `mb-go red ${replyNew ? 'new' : ''}`, onclick: readReply }, '부모님 답장 읽기') : null],
+      me.reply_arrived ? h('button', { type: 'button', class: `mb-go red ${replyNew ? 'new' : ''}`, onclick: readReply }, '가족 답장 읽기') : null],
   ];
   const detail = h('section', { class: 'wr-panel mb-detail', 'aria-labelledby': 'mb-dt-t' },
     h('div', { class: 'mb-ribbon sm' }, h('h2', { id: 'mb-dt-t' }, '상세 현황')),
@@ -884,16 +884,16 @@ export async function mailbox() {
 
   // ---- 빨간 우체통 (답장 도착 시 반짝임 + 작은 편지)
   const box = h(me.reply_arrived ? 'button' : 'div', { class: `mb-box ${replyNew ? 'has-reply' : ''}`, type: me.reply_arrived ? 'button' : null,
-    'aria-label': me.reply_arrived ? '우체통에 도착한 부모님 답장 읽기' : null, onclick: me.reply_arrived ? readReply : null },
+    'aria-label': me.reply_arrived ? '우체통에 도착한 가족 답장 읽기' : null, onclick: me.reply_arrived ? readReply : null },
     h('span', { class: 'mb-box-glow', 'aria-hidden': 'true' }),
     img(MBX + 'decor_mailbox.png', '', { class: 'mb-box-img', 'aria-hidden': 'true' }),
     replyNew ? h('span', { class: 'mb-newmail', 'aria-hidden': 'true' }, img(SND + 'icons_envelope.png', ''), h('span', null, '새 편지!')) : null);
 
   // ---- 응원 메시지
   const cheer = opened
-    ? (me.reply_arrived ? ['부모님의 마음이 담긴 답장이 우체통에 도착했어요!', '천천히 읽어 보고, 오늘의 따뜻한 마음을 기억해요 ♥']
+    ? (me.reply_arrived ? ['가족의 마음이 담긴 답장이 우체통에 도착했어요!', '천천히 읽어 보고, 오늘의 따뜻한 마음을 기억해요 ♥']
       : [XMAS_MSG, '어린이 산타가 전한 마음이 오늘 가족에게 닿아요 ♥'])
-    : sentNow ? ['크리스마스에 부모님이 내 편지를 읽으실 거예요!', '조금만 더 기다려요! 메리 크리스마스! ♥']
+    : sentNow ? ['크리스마스에 가족이 내 편지를 읽으실 거예요!', '조금만 더 기다려요! 메리 크리스마스! ♥']
       : ['마음을 담아 편지를 완성하고 산타 우체통에 넣어 볼까요?', '어린이 산타, 힘내요! 메리 크리스마스! ♥'];
   const extra = [];
   if (me.edits.length) extra.push(h('button', { type: 'button', class: 'mb-chip', onclick: () => showEdits(me) }, `✎ 선생님이 고친 부분 ${me.edits.length}곳`));

@@ -14,7 +14,7 @@ export function sceneInterior(...children) {
     ...children);
 }
 
-/** 학부모 화면 장면: 'giftbox'(아치 창문 선물함) 또는 'tree'(눈 오는 밤 나무 아래) */
+/** 보호자 화면 장면: 'giftbox'(아치 창문 선물함) 또는 'tree'(눈 오는 밤 나무 아래) */
 export function sceneParent(kind, ...children) {
   return h('div', { class: `scene scene-${kind}` }, ...children);
 }

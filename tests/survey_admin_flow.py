@@ -100,7 +100,7 @@ async def main():
         await pp.get_by_role('button', name='선물함 열기').click(); await pp.wait_for_timeout(1200)
         await pp.goto(BASE + '/parent/letter'); await pp.wait_for_timeout(1200)
         await pp.get_by_role('button', name='답장 쓰기').click(); await pp.wait_for_timeout(700)
-        ok(await pp.get_by_role('dialog').get_by_text('학부모님 만족도 조사').is_visible(), '학부모: 편지 확인 후 답장하려 하면 만족도 조사')
+        ok(await pp.get_by_role('dialog').get_by_text('보호자 만족도 조사').is_visible(), '학부모: 편지 확인 후 답장하려 하면 만족도 조사')
         await answer_survey(pp); await pp.wait_for_timeout(1300)
         ok('/parent/reply' in pp.url, '학부모: 설문 후 답장 쓰기로 이동')
         st = (await pp.evaluate(JS, ['GET', '/api/parent/status', None]))['j']

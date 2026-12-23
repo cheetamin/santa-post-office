@@ -37,9 +37,9 @@ function entryStage(modalContent) {
   at(h('div', { class: 'st-col' }, h('h2', { class: 'st-ink', style: { fontSize: fz(38) } }, '어린이', h('br'), '산타'), h('p', { class: 'st-sub', style: { fontSize: fz(20) } }, '(학생 입장)')), [496, 446, 160, 118]);
   at(h('button', { type: 'button', class: 'st-btn', onclick: () => go('/student/login') },
     h('span', { class: 'st-inner', style: { fontSize: fz(33), paddingRight: '8%' } }, '학생 입장')), [292, 570, 348, 66]);
-  at(h('div', { class: 'st-col' }, h('h2', { class: 'st-ink', style: { fontSize: fz(33) } }, '크리스마스', h('br'), '선물함'), h('p', { class: 'st-sub', style: { fontSize: fz(20) } }, '(학부모 입장)')), [694, 446, 170, 118]);
+  at(h('div', { class: 'st-col' }, h('h2', { class: 'st-ink', style: { fontSize: fz(33) } }, '크리스마스', h('br'), '선물함'), h('p', { class: 'st-sub', style: { fontSize: fz(20) } }, '(가족 입장)')), [694, 446, 170, 118]);
   at(h('button', { type: 'button', class: 'st-btn', onclick: () => go('/parent') },
-    h('span', { class: 'st-inner', style: { fontSize: fz(33), paddingRight: '8%' } }, '학부모 입장')), [714, 570, 338, 66]);
+    h('span', { class: 'st-inner', style: { fontSize: fz(33), paddingRight: '8%' } }, '가족 입장')), [714, 570, 338, 66]);
   at(link('/teacher', { class: 'st-btn dark', style: { borderRadius: '999px', textDecoration: 'none' } },
     h('span', { class: 'st-inner', style: { fontSize: fz(23), padding: '0 11% 0 20%', lineHeight: '1.2' } }, '산타 우체국 관리실', h('br'), h('small', { style: { fontSize: '.8em' } }, '(교사 전용)'))), [472, 688, 388, 88]);
   at(h('p', { class: 'st-pill', style: { fontSize: fz(18) } }, '국어 4-2 「오가는 마음」 · 읽는 이를 생각하며 편지 쓰기'), [395, 888, 480, 38]);
@@ -63,7 +63,7 @@ function entryPage() {
     h('div', { class: 'v2-cards' },
       h('button', { type: 'button', class: 'v2-card', 'aria-label': '어린이 산타 — 학생 입장', onclick: () => go('/student/login') },
         h('img', { src: '/assets/ui2/student_card.webp', alt: '' })),
-      h('button', { type: 'button', class: 'v2-card', 'aria-label': '크리스마스 선물함 — 학부모 입장', onclick: () => go('/parent') },
+      h('button', { type: 'button', class: 'v2-card', 'aria-label': '크리스마스 선물함 — 가족 입장', onclick: () => go('/parent') },
         h('img', { src: '/assets/ui2/parent_card.webp', alt: '' }))),
     link('/teacher', { class: 'v2-teacher', 'aria-label': '산타 우체국 관리실 (교사 전용)' }, h('img', { src: '/assets/ui2/teacher_btn.webp', alt: '' })),
     h('p', { class: 'v2-foot' }, '국어 4-2 「오가는 마음」 · 읽는 이를 생각하며 편지 쓰기 · ', link('/admin', { class: 'v2-admin' }, '관리자')));
@@ -79,7 +79,7 @@ function entryPageOld() {
     h('div', { class: 'entry-card-top' },
       img('/assets/characters/parents.png', '편지를 받은 가족'),
       h('div', null, h('h2', { id: 'ec-parent' }, '크리스마스 선물함'), h('p', { class: 'sub' }, '편지를 받으러 왔어요'))),
-    btn('학부모 입장', { width: 'btn-block', chev: true, onclick: () => go('/parent') }));
+    btn('가족 입장', { width: 'btn-block', chev: true, onclick: () => go('/parent') }));
   return sceneNight(
     deco('/assets/decorations/post_office.png', 'scene-decor decor-postoffice'),
     deco('/assets/decorations/mailbox.png', 'scene-decor decor-mailbox'),
@@ -251,6 +251,6 @@ setRoutes({
 initCurtain();
 initEffects();
 // 시계 맞추기는 화면 그리기와 동시에 (모든 서버 응답이 시각을 함께 알려 줘요)
-// 학생·학부모·선생님 화면은 첫 서버 응답이 시각을 알려 주니, 따로 시계 요청을 보내지 않아요 (접속량 절약)
+// 학생·보호자·선생님 화면은 첫 서버 응답이 시각을 알려 주니, 따로 시계 요청을 보내지 않아요 (접속량 절약)
 if (!/^\/(student|parent|teacher|admin)/.test(window.SANTA_DEMO ? (location.hash.slice(1) || '/') : location.pathname)) syncTime();
 render();

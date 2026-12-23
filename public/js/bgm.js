@@ -1,4 +1,4 @@
-// 학부모 편지 열기 화면의 우리 반 캐롤 (배경음악)
+// 보호자 편지 열기 화면의 우리 반 캐롤 (배경음악)
 // - 보호자가 [편지 열어 보기]를 누르는 순간(사용자 동작) 재생을 시작해야 브라우저가 막지 않아요.
 // - 화면이 바뀌어도 끊기지 않도록 audio 요소를 화면 밖(body)에 하나만 둡니다.
 import { h } from './ui.js';
@@ -69,7 +69,7 @@ export function toggle() {
   else { setMuted(true); fadeTo(0, 500, () => a.pause()); }
 }
 
-/** 학부모 화면을 벗어나면 음악과 버튼을 정리합니다. */
+/** 보호자 화면을 벗어나면 음악과 버튼을 정리합니다. */
 export function stopBgm() {
   clearInterval(fadeTimer);
   if (audio) { audio.pause(); }
